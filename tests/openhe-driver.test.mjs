@@ -89,7 +89,7 @@ function fakeOpenHE(md = metadata, opts = {}) {
         break
       }
       case 14: out.set(Buffer.from('GK68-TEST'), 1); break
-      case 16: if (opts.notOpenHE) return fail(); out.set([0x4f, 0x50, 0x48, 0x45, 1, 0, 0x08, 0x01, 400 & 0xff, 400 >> 8, 7 | 16 | (opts.guided ? 32 : 0) | (opts.xtalk ? 64 | 128 : 0), 0, 0, 0], 1); break
+      case 16: if (opts.notOpenHE) return fail(); out.set([0x4f, 0x50, 0x48, 0x45, 1, 0, 0x08, 0x01, 400 & 0xff, 400 >> 8, 7 | 16 | (opts.guided ? 32 : 0) | (opts.xtalk ? 64 | 128 : 0), opts.mute ? 1 : 0, 0, 0], 1); break
       case 5: {
         const off = req[1]; if (off >= N) return fail()
         for (let i = 0; i < 15 && off + i < N; i++) {
@@ -154,6 +154,7 @@ function fakeOpenHE(md = metadata, opts = {}) {
         break
       }
       case 24: leds.push(req[1] ? { red: req[2], bits: [...req.subarray(3, 12)] } : null); break
+      case 25: log.push(`mute ${req[1] | (req[2] << 8)}`); break
       case 21: {
         if (req[1] === 1) { session.active = true; session.done.clear(); log.push('cal-start') }
         else if (req[1] === 2) { session.active = false; log.push('cal-finish') }
@@ -519,4 +520,15 @@ test('crosstalk table and key LED guide: only on firmware that has them, in page
   assert.equal(f.leds.at(-1).bits[8], 1 << 0) // key 64
   await d.setKeyGuide(null)
   assert.equal(f.leds.at(-1), null)
+})
+
+test('input mute: only on firmware that has it, u16 ms capped at 60 s', async () => {
+  const plain = await OpenHEDriver.connect(fakeOpenHE(metadata, { xtalk: true }).transport, usb)
+  assert.equal(plain.muteInput, undefined)
+  const f = fakeOpenHE(metadata, { xtalk: true, mute: true })
+  const d = await OpenHEDriver.connect(f.transport, usb)
+  await d.muteInput(10000)
+  await d.muteInput(120000)
+  await d.muteInput(0)
+  assert.deepEqual(f.log.filter(l => l.startsWith('mute')), ['mute 10000', 'mute 60000', 'mute 0'])
 })

@@ -1,6 +1,7 @@
 /**
  * Crosstalk measurement: one key at a time, the key to press red (on the
- * picture and on the keyboard's own LEDs), keys done green. Each press must
+ * picture and on the keyboard's own LEDs), keys done green. Boards that can
+ * stop typing do so meanwhile. Each press must
  * be steady and alone; the result goes into the board's compensation table
  * once you save.
  */
@@ -19,6 +20,8 @@ const HOLD_STEADY_MS = 400;
 const CAPTURE_READS = 6;
 const BASELINE_READS = 30;
 const GUIDE_REFRESH_MS = 3000;
+/** Mute length per refresh: outlasts a refresh, ends soon if the page dies. */
+const MUTE_MS = 10000;
 
 const pct = (k: number) => `${(k * 100).toFixed(1)} %`;
 
@@ -95,6 +98,21 @@ export function CrosstalkTool({
     return () => clearInterval(t);
   }, [driver, guiding, phase, target, done]);
   useEffect(() => () => void driver.setKeyGuide?.(null).catch(() => undefined), [driver]);
+
+  // nothing types while keys are being pressed for measuring: the board's
+  // mute runs out by itself if this page goes away without ending it
+  useEffect(() => {
+    if (!driver.muteInput) return;
+    if (!guiding) {
+      void driver.muteInput(0).catch(() => undefined);
+      return;
+    }
+    const send = () => void driver.muteInput!(MUTE_MS).catch(() => undefined);
+    send();
+    const t = setInterval(send, GUIDE_REFRESH_MS);
+    return () => clearInterval(t);
+  }, [driver, guiding]);
+  useEffect(() => () => void driver.muteInput?.(0).catch(() => undefined), [driver]);
 
   const nextKey = (from: number, doneNow: boolean[]) => {
     for (let s = 1; s <= n; s++) {
@@ -257,7 +275,7 @@ export function CrosstalkTool({
               {phase === 'baseline'
                 ? 'Hands off the keyboard…'
                 : phase === 'measuring' && target !== null
-                  ? `Press ${name(target)} all the way down with one finger and hold it until it turns green. Touch nothing else.`
+                  ? `Press ${name(target)} all the way down with one finger and hold it until it turns green. Touch nothing else.${driver.muteInput ? '' : ' (The keys still type: click somewhere without a text field first.)'}`
                   : `Done: ${pairs.length} pairs measured. Saving keeps the stored pairs of keys you skipped.`}
             </span>
             {note && <span>{note}</span>}

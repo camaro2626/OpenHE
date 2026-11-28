@@ -480,6 +480,12 @@ export interface KeyboardDriver {
    * off by itself if it is not sent again within a few seconds.
    */
   setKeyGuide?(guide: { red: number | null; done: readonly boolean[] } | null): Promise<void>;
+  /**
+   * Stop the board typing for `ms` (0 ends it): every key reads as released
+   * while it still reports travel. The board ends it by itself once `ms` has
+   * passed, so the host refreshes it while it needs it.
+   */
+  muteInput?(ms: number): Promise<void>;
   /** Changing a key's switch clears its calibration (Sparklink). */
   readonly switchChangeNeedsCalibration?: boolean;
   factoryReset?(): Promise<void>;

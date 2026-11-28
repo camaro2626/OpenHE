@@ -44,6 +44,8 @@ export const Cmd = {
   SET_XTALK: 23,
   /** Key LED guide: on, red key (0xFF none), green bits (Feature.KEY_LEDS). */
   KEY_LEDS: 24,
+  /** Mute key input for u16 ms from now, 0 unmutes (Feature.MUTE_INPUT). */
+  MUTE_INPUT: 25,
   GET_KEYMAP: 128,
   SET_KEYMAP: 129,
   GET_ACTUATION_MAP: 130,
@@ -83,7 +85,8 @@ export const Feature = {
   SWITCH_PROFILES: 16,
   GUIDED_CALIBRATION: 32,
   XTALK: 64,
-  KEY_LEDS: 128
+  KEY_LEDS: 128,
+  MUTE_INPUT: 256
 } as const;
 
 export const XTALK_CHUNK = 20;
@@ -92,6 +95,8 @@ export const XTALK_SLOTS = 96;
 export const XTALK_Q = 4096;
 export const XTALK_MAX_Q = 255;
 export const KEY_LEDS_NONE = 0xff;
+/** Longest COMMAND_MUTE_INPUT the board takes; the host refreshes it. */
+export const MUTE_INPUT_MAX_MS = 60000;
 
 export const CalibrationOp = { STATE: 0, START: 1, FINISH: 2 } as const;
 

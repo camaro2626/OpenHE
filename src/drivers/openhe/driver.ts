@@ -56,6 +56,7 @@ import {
   ActFlag,
   CalibrationOp,
   KEY_LEDS_NONE,
+  MUTE_INPUT_MAX_MS,
   XTALK_CHUNK,
   XTALK_MAX_Q,
   XTALK_Q,
@@ -113,6 +114,12 @@ export class OpenHEDriver implements KeyboardDriver {
       this.setCrosstalk = pairs => this.writeCrosstalk(pairs);
     }
     if (firmware.features & Feature.KEY_LEDS) this.setKeyGuide = guide => this.writeKeyGuide(guide);
+    if (firmware.features & Feature.MUTE_INPUT) {
+      this.muteInput = async ms => {
+        const t = Math.max(0, Math.min(MUTE_INPUT_MAX_MS, Math.round(ms)));
+        await this.call(Cmd.MUTE_INPUT, [t & 0xff, t >> 8]);
+      };
+    }
     if (firmware.features & Feature.GUIDED_CALIBRATION) {
       this.startCalibration = () => this.calibrationCall(CalibrationOp.START).then(() => undefined);
       this.calibrationProgress = () => this.calibrationCall(CalibrationOp.STATE).then(s => s.done);
@@ -478,6 +485,7 @@ export class OpenHEDriver implements KeyboardDriver {
   readonly crosstalkMax = XTALK_MAX_Q / XTALK_Q;
   readonly crosstalkSlots = XTALK_SLOTS;
   setKeyGuide?: (guide: { red: number | null; done: readonly boolean[] } | null) => Promise<void>;
+  muteInput?: (ms: number) => Promise<void>;
 
   /** Firmware key index of each layout key, and back. */
   private get keyIndexes() {
