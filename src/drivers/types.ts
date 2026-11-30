@@ -269,6 +269,16 @@ export type DeviceOptions = {
   macMode?: boolean;
   /** Wireless sleep timeouts in seconds; only the links the board has. */
   sleep?: SleepTimers;
+  /** Windows or macOS layout, set by hand (Sparklink). */
+  osLayout?: 'windows' | 'mac';
+  /** Minutes unused before the keyboard sleeps, 0 never (Sparklink). */
+  sleepMinutes?: number;
+  /** Sparklink's anti-shake filter. */
+  antiShake?: boolean;
+  /** The board as a keyboard or as a game controller (re-enumerates). */
+  gamepadMode?: 'off' | 'xbox' | 'generic';
+  /** Read-only: the controller kinds `gamepadMode` may take. */
+  gamepadModes?: ReadonlyArray<'xbox' | 'generic'>;
 };
 
 export type SleepTimers = {

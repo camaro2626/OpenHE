@@ -257,6 +257,90 @@ export function GeneralSettingsPage({
               />
             </Section>
           )}
+          {options?.osLayout !== undefined && (
+            <Section
+              first
+              title="System layout"
+              text="Which system's key layout the keyboard uses (the Windows and Command keys, media keys)."
+            >
+              <div className="device-option-list polling-options">
+                {(
+                  [
+                    ['windows', 'Windows'],
+                    ['mac', 'macOS']
+                  ] as const
+                ).map(([os, label]) => (
+                  <button
+                    type="button"
+                    key={os}
+                    className={`device-option-row ${options.osLayout === os ? 'is-selected' : ''}`}
+                    disabled={busy}
+                    onClick={() => setOpt({ osLayout: os }, 'Setting the system layout', false)}
+                  >
+                    <span className="device-radio-dot" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </Section>
+          )}
+          {options?.gamepadMode !== undefined && options.gamepadModes?.length ? (
+            <Section
+              first
+              title="Gamepad mode"
+              text="The keyboard can show up as a game controller instead of a keyboard. Switching makes it reconnect."
+            >
+              <div className="device-option-list polling-options">
+                {(
+                  [
+                    ['off', 'Keyboard', 'Normal typing'],
+                    ['xbox', 'Xbox controller', 'XInput, for most PC games'],
+                    ['generic', 'Generic controller', 'DirectInput / HID gamepad']
+                  ] as const
+                )
+                  .filter(([m]) => m === 'off' || options.gamepadModes!.includes(m))
+                  .map(([m, label, note]) => (
+                    <button
+                      type="button"
+                      key={m}
+                      className={`device-option-row ${options.gamepadMode === m ? 'is-selected' : ''}`}
+                      disabled={busy}
+                      onClick={() => setOpt({ gamepadMode: m }, 'Setting the gamepad mode', false)}
+                    >
+                      <span className="device-radio-dot" aria-hidden="true" />
+                      <span>{label}</span>
+                      <small>{note}</small>
+                    </button>
+                  ))}
+              </div>
+            </Section>
+          ) : null}
+          {options?.antiShake !== undefined && (
+            <Section
+              toggle
+              title="Anti-shake"
+              text="Sparklink's filter against keys that trigger by themselves from vibration or a wobbling signal. Leave it off unless keys fire on their own."
+            >
+              <Toggle
+                label="Anti-shake"
+                checked={options.antiShake}
+                disabled={busy}
+                onChange={on => setOpt({ antiShake: on }, 'Setting anti-shake', false)}
+              />
+            </Section>
+          )}
+          {options?.sleepMinutes !== undefined && (
+            <Section
+              title="Sleep"
+              text="Minutes unused before the keyboard sleeps (its lights go out). 0 never sleeps."
+            >
+              <SleepMinutes
+                value={options.sleepMinutes}
+                busy={busy}
+                onCommit={m => setOpt({ sleepMinutes: m }, 'Setting the sleep time', false)}
+              />
+            </Section>
+          )}
           {tick !== null && driver.setTickRate && (
             <Section
               title="Advanced key timing"
@@ -611,5 +695,43 @@ function SleepTimersEditor({
         );
       })}
     </div>
+  );
+}
+
+/** Minutes before sleep, 0 never; applied on Apply. */
+function SleepMinutes({
+  value,
+  busy,
+  onCommit
+}: {
+  value: number;
+  busy: boolean;
+  onCommit: (minutes: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const n = Number(draft);
+  const ok = draft !== '' && Number.isInteger(n) && n >= 0 && n <= 999;
+  return (
+    <span className="drv-term">
+      <input
+        type="number"
+        min={0}
+        max={999}
+        value={draft}
+        disabled={busy}
+        aria-label="Minutes before sleep"
+        onChange={e => setDraft(e.target.value)}
+      />
+      <b>min</b>
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={busy || !ok || n === value}
+        onClick={() => onCommit(n)}
+      >
+        Apply
+      </button>
+    </span>
   );
 }

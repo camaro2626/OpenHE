@@ -69,6 +69,15 @@ import {
   rateList,
   rateRead,
   rateWrite,
+  systemList,
+  systemRead,
+  systemWrite,
+  sleepRead,
+  sleepWrite,
+  antiShakeRead,
+  antiShakeWrite,
+  gamepadRead,
+  gamepadWrite,
   REPORT_RATES_HZ,
   rtPrecision,
   save,
@@ -1088,12 +1097,56 @@ export class SparklinkDriver implements KeyboardDriver {
   // ------------------------------------------------------------ device
 
   async getOptions(): Promise<DeviceOptions> {
-    if (!this.rateCodes.length) return {};
-    const code = (await this.ask(rateRead()))[3];
-    return { pollingRateHz: REPORT_RATES_HZ[code] };
+    const out: DeviceOptions = {};
+    // each setting only where the board answers for it (short waits: boards
+    // without one may not answer at all)
+    const probe = probeSetting;
+    if (this.rateCodes.length) out.pollingRateHz = REPORT_RATES_HZ[(await this.ask(rateRead()))[3]];
+    const os = await probe(async () => {
+      if (!parseList(await this.ask(systemList(), PROBE_MS)).includes(1)) return undefined;
+      return (await this.ask(systemRead(), PROBE_MS))[3] === 1
+        ? ('mac' as const)
+        : ('windows' as const);
+    });
+    if (os) out.osLayout = os;
+    const sleep = await probe(async () => {
+      const d = await this.ask(sleepRead(), PROBE_MS);
+      return d[3] | (d[4] << 8);
+    });
+    if (sleep !== undefined) out.sleepMinutes = sleep;
+    const shake = await probe(async () => (await this.ask(antiShakeRead(), PROBE_MS))[3] === 1);
+    if (shake !== undefined) out.antiShake = shake;
+    if (this.features.gamepad) {
+      const pad = await probe(async () => this.ask(gamepadRead(), PROBE_MS));
+      if (pad) {
+        const modes = [
+          ...(pad[2] & 0x01 ? (['xbox'] as const) : []),
+          ...(pad[2] & 0x02 ? (['generic'] as const) : [])
+        ];
+        if (modes.length) {
+          out.gamepadModes = modes;
+          out.gamepadMode = pad[3] === 1 ? 'xbox' : pad[3] === 2 ? 'generic' : 'off';
+        }
+      }
+    }
+    return out;
   }
 
   async setOptions(options: DeviceOptions): Promise<void> {
+    if (options.osLayout !== undefined) await this.ask(systemWrite(options.osLayout === 'mac'));
+    if (options.sleepMinutes !== undefined) {
+      const m = Math.round(options.sleepMinutes);
+      if (!(m >= 0 && m <= 0xffff)) throw new DriverError('Sleep time must be 0 or more minutes.');
+      await this.ask(sleepWrite(m));
+    }
+    if (options.antiShake !== undefined) await this.ask(antiShakeWrite(options.antiShake));
+    if (options.gamepadMode !== undefined) {
+      const mode = ({ off: 0, xbox: 1, generic: 2 } as const)[options.gamepadMode];
+      // the board re-enumerates as a keyboard or a controller
+      await this.ask(gamepadWrite(mode)).catch(err => {
+        if (!droppedOff(err)) throw err;
+      });
+    }
     if (options.pollingRateHz === undefined) return;
     const code = REPORT_RATES_HZ.indexOf(options.pollingRateHz as (typeof REPORT_RATES_HZ)[number]);
     if (code < 0 || !this.rateCodes.includes(code))
@@ -1231,6 +1284,14 @@ const macroId = (h: SlMacroHeader, actions: readonly SlMacroAction[]) =>
     h.mode,
     actions.map(a => [a.press, a.delayMs, a.code])
   ]);
+
+/** A setting's read, or undefined when the board does not answer for it. */
+function probeSetting<T>(read: () => Promise<T>): Promise<T | undefined> {
+  return optional<T | undefined>(read, undefined);
+}
+
+/** Wait for a setting a board may not have (it may not answer at all). */
+const PROBE_MS = 400;
 
 /** A request lost because the board left USB (or never answered before leaving). */
 function droppedOff(err: unknown): boolean {

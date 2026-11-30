@@ -27,7 +27,9 @@ export const Group = {
   PERFORMANCE: 0x04,
   LIGHTING: 0x05,
   HIGHER_KEY: 0x06,
-  MACRO: 0x07
+  MACRO: 0x07,
+  /** Gamepad ("handle") mode: the board re-enumerates as a controller. */
+  GAMEPAD: 0x10
 } as const;
 
 export const DeviceCmd = { PROTOCOL: 0x01, INFO: 0x02, FEATURE: 0x03 } as const;
@@ -56,7 +58,10 @@ export const GlobalCmd = {
   AXIS_LIBRARY: 0x07,
   LIGHT_AREAS: 0x08,
   DOUBLE_LIGHTING: 0x0a,
-  RT_PRECISION: 0x0c
+  RT_PRECISION: 0x0c,
+  SLEEP: 0x0d,
+  /** Sparklink's "anti-shake" switch (防抖优化 / 防自显). */
+  ANTI_SHAKE: 0x10
 } as const;
 /** Read list / read / write, the third byte of global reads and writes. */
 export const CRW = { LIST: 0x00, READ: 0x01, WRITE: 0x02 } as const;
@@ -279,6 +284,22 @@ export const rateList = () => packet([Group.GLOBAL, GlobalCmd.REPORT_RATE, CRW.L
 export const rateRead = () => packet([Group.GLOBAL, GlobalCmd.REPORT_RATE, CRW.READ]);
 export const rateWrite = (code: number) =>
   packet([Group.GLOBAL, GlobalCmd.REPORT_RATE, CRW.WRITE, code]);
+/** Windows (0) / macOS (1) layout: list, read, write. */
+export const systemList = () => packet([Group.GLOBAL, GlobalCmd.SYSTEM, CRW.LIST]);
+export const systemRead = () => packet([Group.GLOBAL, GlobalCmd.SYSTEM, CRW.READ]);
+export const systemWrite = (mac: boolean) =>
+  packet([Group.GLOBAL, GlobalCmd.SYSTEM, CRW.WRITE, mac ? 1 : 0]);
+/** Sleep time in minutes, 0 never; the reply carries it at bytes 3..4 (LE). */
+export const sleepRead = () => packet([Group.GLOBAL, GlobalCmd.SLEEP, 0x01]);
+export const sleepWrite = (minutes: number) =>
+  packet([Group.GLOBAL, GlobalCmd.SLEEP, 0x00, minutes & 0xff, (minutes >> 8) & 0xff]);
+export const antiShakeRead = () => packet([Group.GLOBAL, GlobalCmd.ANTI_SHAKE, 0x01]);
+export const antiShakeWrite = (on: boolean) =>
+  packet([Group.GLOBAL, GlobalCmd.ANTI_SHAKE, 0x00, on ? 1 : 0]);
+/** Gamepad mode: byte 2 flags (bit 0 Xbox, bit 1 generic supported), byte 3 mode. */
+export const gamepadRead = () => packet([Group.GAMEPAD, 0x01]);
+/** 0 keyboard, 1 Xbox controller, 2 generic controller. */
+export const gamepadWrite = (mode: 0 | 1 | 2) => packet([Group.GAMEPAD, 0x02, mode]);
 export const rtPrecision = () => packet([Group.GLOBAL, GlobalCmd.RT_PRECISION, 0x00]);
 /**
  * Calibration: start (the board learns each key's rest and bottom-out while

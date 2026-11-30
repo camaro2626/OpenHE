@@ -23,9 +23,9 @@ const le = v => [v & 0xff, (v >> 8) & 0xff]
  * keycodes; layout style words are row:5 col:7 ratio:4 in quarter units;
  * performance values are micrometres.
  */
-function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4, rates = [0, 1, 3, 6], spaceGap = 0, axes = [] } = {}) {
+function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4, rates = [0, 1, 3, 6], spaceGap = 0, axes = [], extras = false } = {}) {
   const N_LAYERS = 4
-  const state = { profile: 0, rate: 3, writes: [], saves: [], resets: 0, calibrated: null, calibrating: false }
+  const state = { profile: 0, rate: 3, writes: [], saves: [], resets: 0, calibrated: null, calibrating: false, os: 0, sleep: 10, shake: 0, pad: 0 }
   // macros: shared by every profile, 16 slots of up to 60 actions
   const macros = Array.from({ length: 16 }, () => ({ header: [0, 0, 0, 0, 0, 0], actions: new Array(60 * 4).fill(0) }))
   const cfg = Array.from({ length: profiles }, () => ({
@@ -71,7 +71,7 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
         out.set([1, 0x00, 0x16, 0x05, 0x22, 0x01, 1, 2, 3, 4, 1, 0, 0, 0, 0], 2)
         out.set(Buffer.from('2026-11-01'), 29)
         break
-      case 0x0103: out.set([magnetic ? 0x02 : 0x01, 0x01, 0x01, 0x00], 2); break
+      case 0x0103: out.set([magnetic ? 0x02 : 0x01, 0x01, 0x01, extras ? 0x20 : 0x00], 2); break
       case 0x0305: { // style row
         out[2] = req[2]
         style[req[2]].forEach((w, i) => out.set(le(w), 3 + i * 2))
@@ -121,6 +121,25 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
         else { state.rate = req[3]; out[3] = req[3] }
         break
       case 0x020c: out[3] = 10; break
+      // the settings only some boards have (extras): system, sleep, anti-shake, gamepad
+      case 0x0204:
+        if (!extras) { out[0] = 0xff; break }
+        if (req[2] === 0) { out[3] = 2; out.set([0, 1], 4) }
+        else if (req[2] === 1) out[3] = state.os
+        else state.os = req[3]
+        break
+      case 0x020d:
+        if (!extras) { out[0] = 0xff; break }
+        if (req[2] === 1) out.set([state.sleep & 0xff, state.sleep >> 8], 3)
+        else state.sleep = req[3] | (req[4] << 8)
+        break
+      case 0x0210:
+        if (!extras) { out[0] = 0xff; break }
+        if (req[2] === 1) out[3] = state.shake
+        else state.shake = req[3]
+        break
+      case 0x1001: out[2] = 0x81; out[3] = state.pad; break
+      case 0x1002: state.pad = req[2]; break
       case 0x0208: out[3] = 2; out.set([0, 87, 6, 21, 1, 12, 1, 12], 4); break
       case 0x020a: out[3] = 1; break
       case 0x0207: out[3] = axes.length; axes.forEach((a, i) => out.set(le(a), 4 + i * 2)); break
@@ -649,4 +668,22 @@ test('per-key colours: a wide key also lights the unowned LEDs to its right', as
   const lit = state.cells.flatMap((c, i) => (c[3] === 0xff ? [i] : []))
   assert.deepEqual(lit, [87, 88, 89, 90, 91]) // 4 * 21 + 3 .. 7
   assert.equal((await d.getPerKeyColors())[space], 0x00ff00)
+})
+
+test('system layout, sleep, anti-shake and gamepad mode, only where the board has them', async () => {
+  const plain = await SparklinkDriver.connect(fakeBoard().transport, usb)
+  assert.deepEqual(await plain.getOptions(), { pollingRateHz: 1000 })
+  const { transport, state } = fakeBoard({ extras: true })
+  const d = await SparklinkDriver.connect(transport, usb)
+  assert.deepEqual(await d.getOptions(), {
+    pollingRateHz: 1000,
+    osLayout: 'windows',
+    sleepMinutes: 10,
+    antiShake: false,
+    gamepadModes: ['xbox'],
+    gamepadMode: 'off'
+  })
+  await d.setOptions({ osLayout: 'mac', sleepMinutes: 300, antiShake: true, gamepadMode: 'xbox' })
+  assert.deepEqual([state.os, state.sleep, state.shake, state.pad], [1, 300, 1, 1])
+  await assert.rejects(d.setOptions({ sleepMinutes: -1 }), /0 or more/)
 })
