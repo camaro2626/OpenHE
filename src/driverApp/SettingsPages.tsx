@@ -405,6 +405,17 @@ export function ProfilesSettingsPage({
   const n = driver.capabilities.profiles;
   const [from, setFrom] = useState(profile === 0 ? Math.min(1, n - 1) : 0);
   const [confirm, setConfirm] = useState(false);
+  // profile names, where the board keeps them (null: it does not)
+  const [names, setNames] = useState<string[] | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
+  useEffect(() => {
+    if (!driver.getProfileNames) return;
+    driver
+      .getProfileNames()
+      .then(setNames)
+      .catch(() => setNames(null));
+  }, [driver]);
+  useEffect(() => setNameDraft(names?.[profile] ?? ''), [names, profile]);
   return (
     <div className="page settings-page page-enter">
       <Hero
@@ -413,9 +424,43 @@ export function ProfilesSettingsPage({
       />
       <div className="general-settings-stack">
         <div className="wooting-settings-card">
-          {driver.duplicateProfile && n > 1 && (
+          {names && driver.setProfileName && (
             <Section
               first
+              title={`Name of profile ${profile + 1}`}
+              text="Kept on the keyboard; Sparklink's own app shows it too."
+              hint="Up to 32 bytes; longer names are cut."
+            >
+              <span className="drv-term">
+                <input
+                  className="drv-select"
+                  value={nameDraft}
+                  maxLength={32}
+                  placeholder={`Profile ${profile + 1}`}
+                  disabled={busy}
+                  aria-label="Profile name"
+                  onChange={e => setNameDraft(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={busy || nameDraft.trim() === (names[profile] ?? '')}
+                  onClick={async () => {
+                    const name = nameDraft.trim();
+                    if (
+                      await run('Naming the profile', () => driver.setProfileName!(profile, name))
+                    )
+                      setNames(ns => ns && ns.map((x, i) => (i === profile ? name : x)));
+                  }}
+                >
+                  Save
+                </button>
+              </span>
+            </Section>
+          )}
+          {driver.duplicateProfile && n > 1 && (
+            <Section
+              first={!names}
               title={`Copy into profile ${profile + 1}`}
               text="Replaces everything in this profile (keymap, actuation, advanced keys, gamepad) with another profile's."
             >

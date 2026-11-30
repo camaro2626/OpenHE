@@ -25,7 +25,7 @@ const le = v => [v & 0xff, (v >> 8) & 0xff]
  */
 function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4, rates = [0, 1, 3, 6], spaceGap = 0, axes = [], extras = false } = {}) {
   const N_LAYERS = 4
-  const state = { profile: 0, rate: 3, writes: [], saves: [], resets: 0, calibrated: null, calibrating: false, os: 0, sleep: 10, shake: 0, pad: 0 }
+  const state = { names: ['Game', '', '', ''], profile: 0, rate: 3, writes: [], saves: [], resets: 0, calibrated: null, calibrating: false, os: 0, sleep: 10, shake: 0, pad: 0 }
   // macros: shared by every profile, 16 slots of up to 60 actions
   const macros = Array.from({ length: 16 }, () => ({ header: [0, 0, 0, 0, 0, 0], actions: new Array(60 * 4).fill(0) }))
   const cfg = Array.from({ length: profiles }, () => ({
@@ -113,6 +113,8 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
       case 0x0203:
         if (req[2] === 0) out[3] = profiles
         else if (req[2] === 1) out[3] = state.profile
+        else if (req[2] === 3) { out[3] = req[3]; out.set(Buffer.from(state.names[req[3]]), 4) }
+        else if (req[2] === 4) state.names[req[3]] = Buffer.from(req.subarray(4).filter(b => b)).toString()
         else { state.profile = req[3]; state.writes.push(['profile', req[3]]); out[3] = req[3] }
         break
       case 0x0205:
@@ -686,4 +688,15 @@ test('system layout, sleep, anti-shake and gamepad mode, only where the board ha
   await d.setOptions({ osLayout: 'mac', sleepMinutes: 300, antiShake: true, gamepadMode: 'xbox' })
   assert.deepEqual([state.os, state.sleep, state.shake, state.pad], [1, 300, 1, 1])
   await assert.rejects(d.setOptions({ sleepMinutes: -1 }), /0 or more/)
+})
+
+test('profile names: read, written, cut to 32 bytes on a character', async () => {
+  const { transport, state } = fakeBoard()
+  const d = await SparklinkDriver.connect(transport, usb)
+  assert.deepEqual(await d.getProfileNames(), ['Game', '', '', ''])
+  await d.setProfileName(1, '  Work  ')
+  assert.equal(state.names[1], 'Work')
+  await d.setProfileName(2, 'é'.repeat(20))
+  assert.equal(state.names[2], 'é'.repeat(16))
+  await assert.rejects(d.setProfileName(9, 'x'), /out of range/)
 })

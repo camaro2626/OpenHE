@@ -448,6 +448,9 @@ export interface KeyboardDriver {
   setTickRate?(profile: number, tickRate: number): Promise<void>;
 
   resetProfile?(profile: number): Promise<void>;
+  /** Names the board keeps for its profiles ('' unnamed). */
+  getProfileNames?(): Promise<string[]>;
+  setProfileName?(profile: number, name: string): Promise<void>;
   duplicateProfile?(profile: number, from: number): Promise<void>;
   reboot?(): Promise<void>;
   enterBootloader?(): Promise<void>;

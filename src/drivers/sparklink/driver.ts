@@ -69,6 +69,9 @@ import {
   rateList,
   rateRead,
   rateWrite,
+  configNameRead,
+  configNameWrite,
+  parseConfigName,
   systemList,
   systemRead,
   systemWrite,
@@ -1158,6 +1161,18 @@ export class SparklinkDriver implements KeyboardDriver {
       // before it answers; the workspace reconnects to it (driverApp/store)
       if (!droppedOff(err)) throw err;
     }
+  }
+
+  async getProfileNames(): Promise<string[]> {
+    const out: string[] = [];
+    for (let i = 0; i < this.capabilities.profiles; i++)
+      out.push(parseConfigName(await this.ask(configNameRead(i), PROBE_MS)));
+    return out;
+  }
+
+  async setProfileName(profile: number, name: string): Promise<void> {
+    this.checkProfile(profile);
+    await this.ask(configNameWrite(profile, name.trim()));
   }
 
   /** Every profile, keymap and setting back to factory. */

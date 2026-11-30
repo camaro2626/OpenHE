@@ -232,7 +232,9 @@ export function DriverApp({
       id: 'profiles',
       label: 'Profiles',
       icon: <Layers3 size={18} />,
-      show: caps.profiles > 1 && !!(driver.resetProfile || driver.duplicateProfile)
+      show:
+        caps.profiles > 1 &&
+        !!(driver.resetProfile || driver.duplicateProfile || driver.setProfileName)
     },
     {
       id: 'calibration',

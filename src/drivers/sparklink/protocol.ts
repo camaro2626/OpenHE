@@ -280,6 +280,21 @@ export const configList = () => packet([Group.GLOBAL, GlobalCmd.CONFIG, CRW.LIST
 export const configRead = () => packet([Group.GLOBAL, GlobalCmd.CONFIG, CRW.READ]);
 export const configWrite = (index: number) =>
   packet([Group.GLOBAL, GlobalCmd.CONFIG, CRW.WRITE, index]);
+/** A profile's name: read (reply bytes 4..35, UTF-8, zero-padded) and write (up to 32 bytes). */
+export const configNameRead = (index: number) =>
+  packet([Group.GLOBAL, GlobalCmd.CONFIG, 0x03, index]);
+export const CONFIG_NAME_BYTES = 32;
+export function configNameWrite(index: number, name: string): Uint8Array {
+  const enc = new TextEncoder();
+  // cut whole characters until it fits
+  let text = name;
+  while (enc.encode(text).length > CONFIG_NAME_BYTES) text = Array.from(text).slice(0, -1).join('');
+  return packet([Group.GLOBAL, GlobalCmd.CONFIG, 0x04, index, ...enc.encode(text)]);
+}
+export function parseConfigName(d: Uint8Array): string {
+  const bytes = d.subarray(4, 4 + CONFIG_NAME_BYTES).filter(b => b !== 0);
+  return new TextDecoder().decode(bytes).trim();
+}
 export const rateList = () => packet([Group.GLOBAL, GlobalCmd.REPORT_RATE, CRW.LIST]);
 export const rateRead = () => packet([Group.GLOBAL, GlobalCmd.REPORT_RATE, CRW.READ]);
 export const rateWrite = (code: number) =>
