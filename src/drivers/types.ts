@@ -322,7 +322,21 @@ export type LightingInfo = {
   flagOrder?: { swapped: boolean; fromRegistry: boolean };
   /** Per-key colours (`getPerKeyColors` / `setPerKeyColors`). */
   perKey?: PerKeyLighting;
+  /** More light zones beyond the keys and the edge light (Sparklink decoration lights 2..5). */
+  zones?: Array<{ area: number; label: string; zone: LightZone }>;
+  /** The Caps Lock indicator's colour can be set (`setCapsLockColor`; not read back). */
+  capsColor?: boolean;
+  /** Each zone's colour correction can be read and set (`getColorCorrection`). */
+  colorCorrection?: boolean;
+  /**
+   * Frames can be streamed from the computer (`sendLiveFrame`), for effects
+   * the keyboard does not have; `zones` are the other lights' LED counts.
+   */
+  live?: { zones: Array<{ area: number; leds: number }> };
 };
+
+/** Colour correction (white balance) of a zone, 0..255 per channel. */
+export type ColorCorrection = { r: number; g: number; b: number };
 
 export type PerKeyLighting = {
   /** Backlight effect that shows the pattern. */
@@ -349,6 +363,9 @@ export type LightingState = {
   side?: LightSetting;
   backlightOff?: boolean;
   sideOff?: boolean;
+  /** `LightingInfo.zones` by area. */
+  zones?: Record<number, LightSetting>;
+  zonesOff?: Record<number, boolean>;
 };
 
 export type CalibrationSettings = {
@@ -432,6 +449,23 @@ export interface KeyboardDriver {
   /** Write the pattern, per layout key; `show` also switches the backlight to `perKey.mode`. */
   setPerKeyColors?(colors: ReadonlyArray<number | null>, show: boolean): Promise<void>;
   setLightsOff?(off: { backlightOff?: boolean; sideOff?: boolean }): Promise<void>;
+  /** One of `LightingInfo.zones`. */
+  setZoneLight?(area: number, setting: LightSetting): Promise<void>;
+  setZoneOff?(area: number, off: boolean): Promise<void>;
+  setCapsLockColor?(color: number): Promise<void>;
+  /** Area 0 is the keys, 1 the edge light, then `LightingInfo.zones`. */
+  getColorCorrection?(area: number): Promise<ColorCorrection>;
+  setColorCorrection?(area: number, c: ColorCorrection): Promise<void>;
+  /**
+   * Show one frame now, not stored: a colour per layout key (null dark), and
+   * optionally per LED of other zones. Sent without waiting, for animation.
+   */
+  sendLiveFrame?(
+    keys: ReadonlyArray<number | null>,
+    zones?: Record<number, readonly number[]>
+  ): Promise<void>;
+  /** Stop streaming: the keyboard's own effect again. */
+  endLive?(): Promise<void>;
   /** The owner says the board reads rainbow/fixed the other way round. */
   setLightFlagOrder?(swapped: boolean): void;
 

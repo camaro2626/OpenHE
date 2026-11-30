@@ -16,6 +16,8 @@ export interface ReportTransport {
     accept?: (reply: Uint8Array) => boolean
   ): Promise<Uint8Array>;
   close(): Promise<void>;
+  /** Send one output report that gets no reply (streamed frames), in order with requests. */
+  send?(report: Uint8Array): Promise<void>;
 }
 
 /** The parts of the WebHID `HIDDevice` this module uses. */
@@ -91,6 +93,13 @@ export class InputReportTransport implements ReportTransport {
           reject(err instanceof Error ? err : new Error(String(err)));
         });
       });
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  send(report: Uint8Array): Promise<void> {
+    const run = () => this.device.sendReport(this.reportId, report as BufferSource);
     const next = this.queue.then(run, run);
     this.queue = next.catch(() => undefined);
     return next;

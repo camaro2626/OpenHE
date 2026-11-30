@@ -26,6 +26,7 @@ import {
   type LightingInfo,
   type LightingState,
   type LightSetting,
+  type ColorCorrection,
   type LightZone,
   type SwitchCatalogEntry,
   type SwitchSetup,
@@ -112,6 +113,10 @@ import {
   getLightCells,
   parseLightCells,
   setLightCells,
+  directCells,
+  capsColor,
+  getCorrection,
+  setCorrection,
   LIGHT_CELLS_PER_CHUNK,
   LIGHT_PAINTED,
   LIGHT_PER_KEY_MODE,
@@ -190,6 +195,8 @@ export class SparklinkDriver implements KeyboardDriver {
       double: boolean;
       /** The keys' LED grid; a key's cell is row * cols + col. */
       grid: { rows: number; cols: number };
+      /** LEDs in each area (rows x cols), for live frames. */
+      leds?: Record<number, number>;
     } | null = null,
     /** Keys take a switch from Sparklink's catalog (axisV2Id); see `switchCatalog`. */
     private readonly unlimitedSwitches = false
@@ -301,7 +308,8 @@ export class SparklinkDriver implements KeyboardDriver {
           const double = await optional(async () => (await ask(doubleLighting()))[3] === 1, false);
           // the base read must work before lighting is offered
           await ask(getLightBase(0));
-          return { areas, double, grid: { rows: keys.rows, cols: keys.cols } };
+          const leds = Object.fromEntries(list.map(a => [a.index, a.rows * a.cols]));
+          return { areas, double, grid: { rows: keys.rows, cols: keys.cols }, leds };
         }, null)
       : null;
 
@@ -746,8 +754,33 @@ export class SparklinkDriver implements KeyboardDriver {
       canSwitchOff: true,
       ...(this.cellsOf().some(c => c.length)
         ? { perKey: { mode: LIGHT_PER_KEY_MODE, readable: true, overlay: true } }
+        : {}),
+      ...(this.extraAreas().length
+        ? {
+            zones: this.extraAreas().map(area => ({
+              area,
+              label: `Decoration light ${area}`,
+              zone
+            }))
+          }
+        : {}),
+      capsColor: true,
+      colorCorrection: true,
+      ...(this.transport.send
+        ? {
+            live: {
+              zones: (this.light?.areas ?? [])
+                .filter(a => a > 0 && (this.light?.leds?.[a] ?? 0) > 0)
+                .map(area => ({ area, leds: this.light!.leds![area] }))
+            }
+          }
         : {})
     };
+  }
+
+  /** Decoration lights beyond the edge light (areas 2..5). */
+  private extraAreas(): number[] {
+    return (this.light?.areas ?? []).filter(a => a >= 2 && a <= 5);
   }
 
   /**
@@ -845,6 +878,11 @@ export class SparklinkDriver implements KeyboardDriver {
       state.side = toLightSetting(side.base, side.palette);
       state.sideOff = side.base.open === 0;
     }
+    for (const area of this.extraAreas()) {
+      const z = await this.readLight(area);
+      (state.zones ??= {})[area] = toLightSetting(z.base, z.palette);
+      (state.zonesOff ??= {})[area] = z.base.open === 0;
+    }
     return state;
   }
 
@@ -887,13 +925,93 @@ export class SparklinkDriver implements KeyboardDriver {
     return this.writeLight(1, setting);
   }
 
+  setZoneLight(area: number, setting: LightSetting): Promise<void> {
+    if (!this.extraAreas().includes(area))
+      return Promise.reject(new DriverError(`${this.info.name} has no such light.`));
+    return this.writeLight(area, setting);
+  }
+
+  setZoneOff(area: number, off: boolean): Promise<void> {
+    if (!this.extraAreas().includes(area))
+      return Promise.reject(new DriverError(`${this.info.name} has no such light.`));
+    return this.switchAreas([[area, off]]);
+  }
+
+  async setCapsLockColor(color: number): Promise<void> {
+    // the SDK sends it without waiting for an answer
+    const pkt = capsColor(color & 0xffffff);
+    if (this.transport.send) await this.transport.send(pkt);
+    else await this.ask(pkt);
+  }
+
+  async getColorCorrection(area: number): Promise<ColorCorrection> {
+    if (!this.light?.areas.includes(area))
+      throw new DriverError(`${this.info.name} has no such light.`);
+    const d = await this.ask(getCorrection(area), PROBE_MS);
+    return { r: d[4], g: d[5], b: d[6] };
+  }
+
+  async setColorCorrection(area: number, c: ColorCorrection): Promise<void> {
+    if (!this.light?.areas.includes(area))
+      throw new DriverError(`${this.info.name} has no such light.`);
+    const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+    await this.ask(setCorrection(area, byte(c.r), byte(c.g), byte(c.b)));
+    await this.ask(save(Area.LIGHTING));
+  }
+
+  /**
+   * One live frame: every LED of the keys (and of the zones given) in one
+   * pass of direct-drive chunks, sent without waiting for replies.
+   */
+  async sendLiveFrame(
+    keys: ReadonlyArray<number | null>,
+    zones: Record<number, readonly number[]> = {}
+  ): Promise<void> {
+    const send = this.transport.send?.bind(this.transport);
+    if (!send || !this.light) throw new DriverError(`${this.info.name} cannot show live frames.`);
+    const cell = (c: number | null): number[] =>
+      c == null ? [0, 0, 0, 0xff] : [c & 0xff, (c >> 8) & 0xff, (c >> 16) & 0xff, 0xff];
+    const g = this.light.grid;
+    const grid: number[][] = Array.from({ length: g.rows * g.cols }, () => cell(null));
+    this.cellsOf().forEach((own, i) => {
+      for (const at of own) if (at < grid.length) grid[at] = cell(keys[i] ?? null);
+    });
+    const frames: Array<[number, number[][]]> = [[0, grid]];
+    for (const [area, leds] of Object.entries(zones)) {
+      const n = this.light.leds?.[Number(area)] ?? 0;
+      if (n)
+        frames.push([Number(area), Array.from({ length: n }, (_, i) => cell(leds[i] ?? null))]);
+    }
+    for (const [area, cells] of frames)
+      for (let c = 0; c * LIGHT_CELLS_PER_CHUNK < cells.length; c++) {
+        const chunk = cells.slice(c * LIGHT_CELLS_PER_CHUNK, (c + 1) * LIGHT_CELLS_PER_CHUNK);
+        while (chunk.length < LIGHT_CELLS_PER_CHUNK) chunk.push([0, 0, 0, 0]);
+        await send(directCells(area, c, chunk));
+      }
+  }
+
+  /** Back to the stored effects: each area's settings written again, unchanged. */
+  async endLive(): Promise<void> {
+    for (const area of this.light?.areas ?? []) {
+      const base = await optional(
+        async () => parseLightBase(await this.ask(getLightBase(area))),
+        null
+      );
+      if (base) await this.ask(setLightBase(area, base)).catch(() => undefined);
+    }
+  }
+
   async setLightsOff(off: { backlightOff?: boolean; sideOff?: boolean }): Promise<void> {
-    if (!this.light) throw new DriverError(`${this.info.name} has no lighting OpenHE can set.`);
-    let wrote = false;
-    for (const [area, value] of [
+    return this.switchAreas([
       [0, off.backlightOff],
       [1, off.sideOff]
-    ] as const) {
+    ]);
+  }
+
+  private async switchAreas(list: ReadonlyArray<readonly [number, boolean | undefined]>) {
+    if (!this.light) throw new DriverError(`${this.info.name} has no lighting OpenHE can set.`);
+    let wrote = false;
+    for (const [area, value] of list) {
       if (value === undefined || !this.light.areas.includes(area)) continue;
       const base = parseLightBase(await this.ask(getLightBase(area)));
       // keys with two LED rows light both; other areas take on/off

@@ -11,7 +11,9 @@ import RgbColorPicker from '../components/RgbColorPicker';
 import '../components/RgbSettingsPage.css';
 import type { HeroDeviceModelId } from '../keyboard/devices';
 import { PerKeyCard } from './PerKeyCard';
+import { LiveEffectsCard } from './LiveEffectsCard';
 import type {
+  ColorCorrection,
   KeyboardDriver,
   LightingInfo,
   LightingState,
@@ -19,7 +21,8 @@ import type {
   LightZone
 } from '../drivers/types';
 
-type Zone = 'backlight' | 'side';
+/** The keys, the edge light, or a further zone by its area number. */
+type Zone = 'backlight' | 'side' | number;
 
 const SWATCHES = [
   ['Red', 0xff0000],
@@ -72,6 +75,7 @@ export function LightingPage({
       setWriting(true);
       try {
         if (next.zone === 'side') await driver.setSideLight!(next.setting);
+        else if (typeof next.zone === 'number') await driver.setZoneLight!(next.zone, next.setting);
         else await driver.setBacklight!(next.setting);
         setError(null);
       } catch (err) {
@@ -102,26 +106,58 @@ export function LightingPage({
     );
   }
 
-  const zoneInfo: LightZone = zone === 'side' && info.side ? info.side : info.backlight;
-  const setting = (zone === 'side' ? state.side : state.backlight) ?? state.backlight;
+  const extra = typeof zone === 'number' ? info.zones?.find(z => z.area === zone) : undefined;
+  const zoneInfo: LightZone = extra
+    ? extra.zone
+    : zone === 'side' && info.side
+      ? info.side
+      : info.backlight;
+  const setting =
+    (typeof zone === 'number'
+      ? state.zones?.[zone]
+      : zone === 'side'
+        ? state.side
+        : state.backlight) ?? state.backlight;
   const effect = zoneInfo.effects.find(e => e.mode === setting.mode);
-  const off = zone === 'side' ? state.sideOff : state.backlightOff;
+  const off =
+    typeof zone === 'number'
+      ? state.zonesOff?.[zone]
+      : zone === 'side'
+        ? state.sideOff
+        : state.backlightOff;
+  const zoneName = extra ? extra.label : zone === 'side' ? 'Edge light' : 'Key lighting';
+  /** The zone's area number, for colour correction. */
+  const area = typeof zone === 'number' ? zone : zone === 'side' ? 1 : 0;
 
   const change = (patch: Partial<LightSetting>) => {
     const next = { ...setting, ...patch };
-    setState(s => (s ? { ...s, [zone]: next } : s));
+    setState(s =>
+      !s
+        ? s
+        : typeof zone === 'number'
+          ? { ...s, zones: { ...s.zones, [zone]: next } }
+          : { ...s, [zone]: next }
+    );
     pending.current = { zone, setting: next };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, WRITE_DELAY_MS);
   };
 
   const setOff = (value: boolean) => {
-    const patch = zone === 'side' ? { sideOff: value } : { backlightOff: value };
-    setState(s => (s ? { ...s, ...patch } : s));
+    const z = zone;
+    const patch = z === 'side' ? { sideOff: value } : { backlightOff: value };
+    setState(s =>
+      !s
+        ? s
+        : typeof z === 'number'
+          ? { ...s, zonesOff: { ...s.zonesOff, [z]: value } }
+          : { ...s, ...patch }
+    );
     chain.current = chain.current.then(async () => {
       setWriting(true);
       try {
-        await driver.setLightsOff!(patch);
+        if (typeof z === 'number') await driver.setZoneOff!(z, value);
+        else await driver.setLightsOff!(patch);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -146,11 +182,15 @@ export function LightingPage({
       {error && <div className="drv-notice is-error">{error}</div>}
       <div className="rgb-editor-layout">
         <aside className="settings-card rgb-effect-library">
-          {info.side && (
+          {(info.side || info.zones?.length) && (
             <div className="rgb-zone-tabs" role="group" aria-label="Lighting zone">
-              {(['backlight', 'side'] as const).map(id => (
+              {[
+                ['backlight', 'Keys'] as const,
+                ...(info.side ? [['side', 'Edge light'] as const] : []),
+                ...(info.zones ?? []).map(z => [z.area, z.label] as const)
+              ].map(([id, label]) => (
                 <button key={id} aria-pressed={zone === id} onClick={() => setZone(id)}>
-                  {id === 'backlight' ? 'Keys' : 'Edge light'}
+                  {label}
                 </button>
               ))}
             </div>
@@ -184,7 +224,7 @@ export function LightingPage({
         <section className="settings-card rgb-basic-card">
           <div className="rgb-section-heading">
             <h2>{effect?.label ?? `Effect ${setting.mode}`}</h2>
-            <span>{zone === 'side' ? 'Edge light' : 'Key lighting'}</span>
+            <span>{zoneName}</span>
           </div>
           {!effect && (
             <p className="rgb-inline-note">
@@ -192,10 +232,10 @@ export function LightingPage({
               It is kept until you pick another.
             </p>
           )}
-          {info.canSwitchOff && (zone === 'backlight' || info.side) && (
+          {info.canSwitchOff && (typeof zone === 'number' ? !!driver.setZoneOff : true) && (
             <label className="drv-toggle-row">
               <span>
-                <b>{zone === 'side' ? 'Edge light off' : 'Backlight off'}</b>
+                <b>{zone === 'backlight' ? 'Backlight off' : `${zoneName} off`}</b>
                 <small className="drv-muted">Keeps the effect for when you turn it back on.</small>
               </span>
               <input type="checkbox" checked={!!off} onChange={e => setOff(e.target.checked)} />
@@ -326,11 +366,132 @@ export function LightingPage({
               </label>
             </details>
           )}
+          {info.colorCorrection && driver.getColorCorrection && (
+            <CorrectionControls key={area} driver={driver} area={area} zoneName={zoneName} />
+          )}
         </section>
       </div>
+      {info.capsColor && driver.setCapsLockColor && <CapsColorCard driver={driver} />}
+      <LiveEffectsCard driver={driver} />
       {zone === 'backlight' && info.perKey && driver.setPerKeyColors && (
         <PerKeyCard driver={driver} model={model} perKey={info.perKey} onWritten={load} />
       )}
     </div>
+  );
+}
+
+/** A zone's colour correction (white balance), where the board answers for it. */
+function CorrectionControls({
+  driver,
+  area,
+  zoneName
+}: {
+  driver: KeyboardDriver;
+  area: number;
+  zoneName: string;
+}) {
+  const [c, setC] = useState<ColorCorrection | null>(null);
+  const [saved, setSaved] = useState<ColorCorrection | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    driver.getColorCorrection!(area)
+      .then(v => {
+        setC(v);
+        setSaved(v);
+      })
+      .catch(() => setC(null));
+  }, [driver, area]);
+  if (!c || !saved) return null;
+  const changed = c.r !== saved.r || c.g !== saved.g || c.b !== saved.b;
+  return (
+    <details className="drv-details">
+      <summary>Colour correction</summary>
+      <p className="drv-muted">
+        How strongly {zoneName.toLowerCase()} drives red, green and blue, to even out a tint (white
+        looking blue, say). 255 is full.
+      </p>
+      <div className="rgb-parameters">
+        {(['r', 'g', 'b'] as const).map(ch => (
+          <label key={ch}>
+            {ch === 'r' ? 'Red' : ch === 'g' ? 'Green' : 'Blue'} <strong>{c[ch]}</strong>
+            <input
+              type="range"
+              min={0}
+              max={255}
+              value={c[ch]}
+              aria-label={`Colour correction ${ch}`}
+              onChange={e => setC({ ...c, [ch]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
+      </div>
+      {error && <div className="drv-notice is-error">{error}</div>}
+      <span className="drv-toolbar-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={!changed}
+          onClick={() => setC(saved)}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="apply-button"
+          disabled={!changed}
+          onClick={() =>
+            void driver.setColorCorrection!(area, c).then(
+              () => {
+                setSaved(c);
+                setError(null);
+              },
+              err => setError(err instanceof Error ? err.message : String(err))
+            )
+          }
+        >
+          Save
+        </button>
+      </span>
+    </details>
+  );
+}
+
+/** The Caps Lock light's colour (write-only: the board does not report it). */
+function CapsColorCard({ driver }: { driver: KeyboardDriver }) {
+  const [color, setColor] = useState(0xffffff);
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <section className="settings-card rgb-basic-card">
+      <div className="rgb-section-heading">
+        <h2>Caps Lock light</h2>
+        <span>On keyboards with a Caps Lock indicator</span>
+      </div>
+      <div className="rgb-color-header">
+        <span className="rgb-color-label">Color</span>
+        <div className="rgb-custom-color-box is-custom-active">
+          <label className="rgb-color-picker-trigger" title="Caps Lock color">
+            <RgbColorPicker
+              label="Caps Lock color"
+              value={hex(color)}
+              onChange={h => setColor(fromHex(h))}
+            />
+          </label>
+          <span className="rgb-color-hex-input">{hex(color).toUpperCase()}</span>
+        </div>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() =>
+            void driver.setCapsLockColor!(color).then(
+              () => setNote('Sent. Turn Caps Lock on to see it.'),
+              err => setNote(err instanceof Error ? err.message : String(err))
+            )
+          }
+        >
+          Set
+        </button>
+      </div>
+      {note && <p className="rgb-inline-note">{note}</p>}
+    </section>
   );
 }

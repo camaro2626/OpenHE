@@ -368,8 +368,17 @@ export function parseLightAreas(d: Uint8Array): SlLightArea[] {
 /** Key lighting on two LED rows (upper and lower) switched separately. */
 export const doubleLighting = () => packet([Group.GLOBAL, GlobalCmd.DOUBLE_LIGHTING, 0]);
 
-export const LightCmd = { READ: 0x01, WRITE: 0x02, CELLS_READ: 0x03, CELLS_WRITE: 0x04 } as const;
-export const LightConfig = { BASE: 0x00, PALETTE: 0x01 } as const;
+export const LightCmd = {
+  READ: 0x01,
+  WRITE: 0x02,
+  CELLS_READ: 0x03,
+  CELLS_WRITE: 0x04,
+  /** Cells shown now and not stored; the board sends no reply. */
+  DIRECT: 0x05,
+  /** Caps Lock indicator colour, B G R. */
+  CAPS: 0x06
+} as const;
+export const LightConfig = { BASE: 0x00, PALETTE: 0x01, CORRECTION: 0x02 } as const;
 /** Brightness and speed run 0..100 (confirmed on an SU66 Max by device-hub). */
 export const LIGHT_MAX = 100;
 /** `open` on keys with two LED rows: 1 lower only, 2 upper only, 3 both. */
@@ -435,6 +444,16 @@ export const parseLightCells = (d: Uint8Array): number[][] =>
   );
 export const setLightCells = (area: number, chunk: number, cells: readonly number[][]) =>
   packet([Group.LIGHTING, LightCmd.CELLS_WRITE, area, chunk, ...cells.flat()]);
+/** One chunk of a live frame: like `setLightCells`, shown now, not stored, no reply. */
+export const directCells = (area: number, chunk: number, cells: readonly number[][]) =>
+  packet([Group.LIGHTING, LightCmd.DIRECT, area, chunk, ...cells.flat()]);
+export const capsColor = (rgb: number) =>
+  packet([Group.LIGHTING, LightCmd.CAPS, rgb & 0xff, (rgb >> 8) & 0xff, (rgb >> 16) & 0xff]);
+/** Colour correction (white balance): R G B at bytes 4..6. */
+export const getCorrection = (area: number) =>
+  packet([Group.LIGHTING, LightCmd.READ, area, LightConfig.CORRECTION]);
+export const setCorrection = (area: number, r: number, g: number, b: number) =>
+  packet([Group.LIGHTING, LightCmd.WRITE, area, LightConfig.CORRECTION, r, g, b]);
 
 // ------------------------------------------------------------ advanced keys
 

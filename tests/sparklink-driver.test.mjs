@@ -23,7 +23,7 @@ const le = v => [v & 0xff, (v >> 8) & 0xff]
  * keycodes; layout style words are row:5 col:7 ratio:4 in quarter units;
  * performance values are micrometres.
  */
-function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4, rates = [0, 1, 3, 6], spaceGap = 0, axes = [], extras = false } = {}) {
+function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4, rates = [0, 1, 3, 6], spaceGap = 0, axes = [], extras = false, decor = false } = {}) {
   const N_LAYERS = 4
   const state = { names: ['Game', '', '', ''], profile: 0, rate: 3, writes: [], saves: [], resets: 0, calibrated: null, calibrating: false, os: 0, sleep: 10, shake: 0, pad: 0 }
   // macros: shared by every profile, 16 slots of up to 60 actions
@@ -57,7 +57,8 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
   // lighting: keys (area 0) on two LED rows, and an edge strip (area 1)
   const light = {
     0: { base: [3, 4, 80, 50, 0, 2], palette: Array.from({ length: 8 }, (_, i) => [i * 10, 0, 255, 255]) },
-    1: { base: [1, 1, 40, 20, 1, 0], palette: Array.from({ length: 8 }, () => [0, 255, 0, 255]) }
+    1: { base: [1, 1, 40, 20, 1, 0], palette: Array.from({ length: 8 }, () => [0, 255, 0, 255]) },
+    ...(decor ? { 2: { base: [1, 2, 60, 30, 0, 1], palette: Array.from({ length: 8 }, () => [9, 9, 9, 255]) } } : {})
   }
   state.light = light
   // per-key cells of the keys' 6 x 21 LED grid, 9 chunks of 15: B G R flag
@@ -142,7 +143,7 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
         break
       case 0x1001: out[2] = 0x81; out[3] = state.pad; break
       case 0x1002: state.pad = req[2]; break
-      case 0x0208: out[3] = 2; out.set([0, 87, 6, 21, 1, 12, 1, 12], 4); break
+      case 0x0208: out[3] = decor ? 3 : 2; out.set([0, 87, 6, 21, 1, 12, 1, 12, ...(decor ? [2, 5, 1, 8] : [])], 4); break
       case 0x020a: out[3] = 1; break
       case 0x0207: out[3] = axes.length; axes.forEach((a, i) => out.set(le(a), 4 + i * 2)); break
       case 0x0206:
@@ -156,6 +157,7 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
         if (!a) { out[1] = 0xff; break }
         if (req[3] === 0) out.set(a.base, 4)
         else if (req[3] === 1) out.set(a.palette.flat(), 4)
+        else if (req[3] === 2) out.set(a.corr ?? [255, 255, 255], 4)
         break
       }
       case 0x0503: out[2] = req[2]; out[3] = req[3]; out.set(state.cells.slice(req[3] * 15, req[3] * 15 + 15).flat(), 4); break
@@ -167,7 +169,8 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
       }
       case 0x0502: {
         const a = light[req[2]]
-        if (req[3] === 0) a.base = [...req.subarray(4, 10)]
+        if (req[3] === 2) a.corr = [...req.subarray(4, 7)]
+        else if (req[3] === 0) a.base = [...req.subarray(4, 10)]
         else if (req[3] === 1) a.palette = Array.from({ length: 8 }, (_, i) => [...req.subarray(4 + i * 4, 8 + i * 4)])
         state.writes.push(['light', req[2], req[3]])
         out[2] = req[2]; out[3] = req[3]
@@ -210,7 +213,9 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
       if (accept && !accept(r)) throw new Error('Keyboard did not answer')
       return r
     },
-    async close() {}
+    async close() {},
+    // reports the board does not answer (live frames, Caps Lock colour)
+    async send(req) { (state.sentNoReply ??= []).push([...req]) }
   }
   return { transport, state, cfg, route, style, macros }
 }
@@ -699,4 +704,36 @@ test('profile names: read, written, cut to 32 bytes on a character', async () =>
   await d.setProfileName(2, 'é'.repeat(20))
   assert.equal(state.names[2], 'é'.repeat(16))
   await assert.rejects(d.setProfileName(9, 'x'), /out of range/)
+})
+
+test('more light zones, colour correction, Caps Lock colour and live frames', async () => {
+  const { transport, state } = fakeBoard({ decor: true })
+  const d = await SparklinkDriver.connect(transport, usb)
+  const info = d.lightingInfo()
+  assert.deepEqual(info.zones.map(z => [z.area, z.label]), [[2, 'Decoration light 2']])
+  assert.deepEqual(info.live.zones, [{ area: 1, leds: 12 }, { area: 2, leds: 8 }])
+  const lit = await d.getLighting()
+  assert.equal(lit.zones[2].mode, 2)
+  assert.equal(lit.zonesOff[2], false)
+  await d.setZoneLight(2, { ...lit.zones[2], mode: 5 })
+  assert.equal(state.light[2].base[1], 5)
+  await d.setZoneOff(2, true)
+  assert.equal(state.light[2].base[0], 0)
+  await assert.rejects(d.setZoneLight(1, lit.zones[2]), /no such light/)
+  // colour correction, per area
+  assert.deepEqual(await d.getColorCorrection(0), { r: 255, g: 255, b: 255 })
+  await d.setColorCorrection(0, { r: 250, g: 300, b: -4 })
+  assert.deepEqual(state.light[0].corr, [250, 255, 0])
+  // Caps Lock: B G R, no reply expected
+  await d.setCapsLockColor(0x123456)
+  assert.deepEqual(state.sentNoReply.at(-1).slice(0, 5), [0x05, 0x06, 0x56, 0x34, 0x12])
+  // a live frame: every key cell in 9 chunks, then the zones; nothing stored
+  state.sentNoReply = []
+  const keys = d.layout.keys.map((_, i) => (i === 0 ? 0xff0000 : null))
+  await d.sendLiveFrame(keys, { 2: [0x00ff00] })
+  const frames = state.sentNoReply
+  assert.equal(frames.filter(f => f[0] === 0x05 && f[1] === 0x05 && f[2] === 0).length, 9)
+  assert.deepEqual(frames.find(f => f[2] === 0 && f[3] === 0).slice(4, 8), [0, 0, 0xff, 0xff])
+  assert.deepEqual(frames.find(f => f[2] === 2).slice(4, 8), [0, 0xff, 0, 0xff])
+  assert.ok(!state.writes.some(w => w[0] === 'cells'))
 })

@@ -302,7 +302,9 @@ function sparklinkBoard(): ReportTransport {
       if (accept && !accept(r)) throw new Error('Keyboard did not answer');
       return r;
     },
-    async close() {}
+    async close() {},
+    // live frames and the Caps Lock colour: nothing to show them on
+    async send() {}
   } as ReportTransport;
 }
 
