@@ -41,6 +41,9 @@ import ttcKomRgbSide from '../assets/switches/wooting/ttc-kom-rgb-side.webp';
 import owlabTiFront from '../assets/switches/wooting/owlab-ti-front.webp';
 import owlabTiTop from '../assets/switches/wooting/owlab-ti-top.webp';
 import owlabTiSide from '../assets/switches/wooting/owlab-ti-side.webp';
+import urIceUltraFront from '../assets/switches/wooting/ur-ice-ultra-front.webp';
+import urIceUltraTop from '../assets/switches/wooting/ur-ice-ultra-top.webp';
+import urIceUltraSide from '../assets/switches/wooting/ur-ice-ultra-side.webp';
 import type { HeroDeviceModelId } from '../keyboard/devices';
 
 type Pictures = {
@@ -72,7 +75,9 @@ const W = {
   ttcKom: rendered(ttcKomFront, ttcKomTop, ttcKomSide),
   ttcKomPom: rendered(ttcKomPomFront, ttcKomPomTop, ttcKomPomSide),
   ttcKomRgb: rendered(ttcKomRgbFront, ttcKomRgbTop, ttcKomRgbSide),
-  owlabTi: rendered(owlabTiFront, owlabTiTop, owlabTiSide)
+  owlabTi: rendered(owlabTiFront, owlabTiTop, owlabTiSide),
+  // Wootility's UR Ice Ultra, which Gateron's Jade Air and Jade Max look like
+  urIceUltra: rendered(urIceUltraFront, urIceUltraTop, urIceUltraSide)
 };
 
 /**
@@ -134,7 +139,9 @@ const BY_SPARKLINK_ID: Record<number, string> = {
   8288: 'love-magneto',
   8304: 'purple-heart-magneto',
   8320: 'sacred-heart-magneto',
-  8336: 'sun-god'
+  8336: 'sun-god',
+  8256: 'green-snake',
+  8272: 'white-snake'
 };
 
 /** The Gravastar UFO's own shape, with its own press animation (switchSim). */
@@ -158,6 +165,7 @@ const BY_NAME: Array<[RegExp, Pictures]> = [
   [/^\s*magnetic jade pro\s*$/i, W.gateronJadePro],
   [/^\s*magnetic jade gaming\s*$/i, W.gateronJadeGaming],
   [/^\s*(jade emerald|emerald jade)\s*$/i, W.gateronJadeEmerald],
+  [/^\s*(magnetic )?jade (air|max)\s*$/i, W.urIceUltra],
   // TTC KOM (万磁王): sold as "Magneto" on RongYuan boards; the PRO is the
   // white-stem, white-base one and keeps its recolour
   [/^\s*magneto\s*pro\s*$/i, openAula('white')],
