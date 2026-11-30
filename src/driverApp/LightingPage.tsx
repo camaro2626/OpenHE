@@ -1,8 +1,10 @@
 /**
- * Lighting for boards whose driver has `lightingInfo` (RongYuan, Sparklink): effect,
- * brightness, speed, direction and colour for the backlight and the edge
- * light, in OpenAula's RGB page layout. Each change is written to the board
- * shortly after you stop dragging (lighting is stored in flash).
+ * Lighting for boards whose driver has `lightingInfo` (RongYuan, Sparklink):
+ * a preview of the board on top, then one card with tabs: the board's own
+ * effects per zone, per-key colours, live effects streamed from this page,
+ * and the settings shared by all (Caps Lock light, colour correction). Each
+ * effect change is written to the board shortly after you stop dragging
+ * (lighting is stored in flash).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,8 +12,12 @@ import { Lightbulb, Palette, Power, Sparkles, Waves } from 'lucide-react';
 import RgbColorPicker from '../components/RgbColorPicker';
 import '../components/RgbSettingsPage.css';
 import type { HeroDeviceModelId } from '../keyboard/devices';
-import { PerKeyCard } from './PerKeyCard';
-import { LiveEffectsCard } from './LiveEffectsCard';
+import Hero68Preview from '../components/Hero68Preview';
+import type { LightingFrame } from '../keyboard/lightingPreviewBus';
+import { indexOfKeyId, keyIdOf } from './boardModel';
+import { hsv, scale } from './liveEffects';
+import { PerKeyPanel } from './PerKeyCard';
+import { LiveEffectsPanel } from './LiveEffectsCard';
 import type {
   ColorCorrection,
   KeyboardDriver,
@@ -23,6 +29,7 @@ import type {
 
 /** The keys, the edge light, or a further zone by its area number. */
 type Zone = 'backlight' | 'side' | number;
+type Tab = 'effects' | 'perKey' | 'live' | 'general';
 
 const SWATCHES = [
   ['Red', 0xff0000],
@@ -55,6 +62,12 @@ export function LightingPage({
   const pending = useRef<{ zone: Zone; setting: LightSetting } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chain = useRef<Promise<void>>(Promise.resolve());
+  const [tab, setTab] = useState<Tab>('effects');
+  /** What the per-key and live tabs show on the preview. */
+  const [tabFrame, setTabFrame] = useState<LightingFrame | null>(null);
+  /** Keys selected on the preview for painting (layout indexes). */
+  const [paintSel, setPaintSel] = useState<Set<number>>(new Set());
+  useEffect(() => setTabFrame(null), [tab]);
 
   const load = useCallback(() => {
     setError(null);
@@ -166,306 +179,443 @@ export function LightingPage({
     });
   };
 
+  const hasGeneral =
+    (info.capsColor && !!driver.setCapsLockColor) ||
+    (info.colorCorrection && !!driver.getColorCorrection) ||
+    (!!info.flagOrder && !!driver.setLightFlagOrder);
   const speedMax = effect?.speedMax ?? null;
   const options = effect?.options?.map((o, i) => ({ o, i })).filter(({ o }) => o !== null) ?? [];
   const usesColor = !!effect?.color;
   const isOffMode = zoneInfo.offMode !== undefined && setting.mode === zoneInfo.offMode;
+
+  const tabs: Array<[Tab, string]> = [
+    ['effects', 'Effects'],
+    ...(info.perKey && driver.setPerKeyColors
+      ? [['perKey', 'Per-key colours'] as [Tab, string]]
+      : []),
+    ...(info.live && driver.sendLiveFrame ? [['live', 'Live effects'] as [Tab, string]] : []),
+    ...(hasGeneral ? [['general', 'General'] as [Tab, string]] : [])
+  ];
+  const shown: Tab = tabs.some(([id]) => id === tab) ? tab : 'effects';
+  const preview = shown === 'effects' ? effectPreview(driver, state, info) : (tabFrame ?? {});
 
   return (
     <div className="page settings-page rgb-settings-page page-enter drv-lighting">
       <header className="rgb-page-heading">
         <h1>Lighting</h1>
         <span className="drv-muted">
-          {writing ? 'Writing to the keyboard…' : 'Changes are written to the keyboard as you go.'}
+          {writing
+            ? 'Writing to the keyboard…'
+            : shown === 'live'
+              ? 'Live effects play from this page.'
+              : 'Changes are written to the keyboard as you go.'}
         </span>
       </header>
       {error && <div className="drv-notice is-error">{error}</div>}
-      <div className="rgb-editor-layout">
-        <aside className="settings-card rgb-effect-library">
-          {(info.side || info.zones?.length) && (
-            <div className="rgb-zone-tabs" role="group" aria-label="Lighting zone">
-              {[
-                ['backlight', 'Keys'] as const,
-                ...(info.side ? [['side', 'Edge light'] as const] : []),
-                ...(info.zones ?? []).map(z => [z.area, z.label] as const)
-              ].map(([id, label]) => (
-                <button key={id} aria-pressed={zone === id} onClick={() => setZone(id)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          <h2>Choose effect</h2>
-          <div className="rgb-mode-grid">
-            {zoneInfo.effects.map((e, i) => {
-              const Icon =
-                e.mode === zoneInfo.offMode ? Power : [Lightbulb, Waves, Sparkles, Palette][i % 4];
-              return (
-                <button
-                  key={e.mode}
-                  className={setting.mode === e.mode ? 'active' : ''}
-                  aria-pressed={setting.mode === e.mode}
-                  onClick={() =>
-                    change({
-                      mode: e.mode,
-                      option: e.options ? Math.min(setting.option, e.options.length - 1) : 0,
-                      speed: Math.min(setting.speed, e.speedMax ?? 4)
-                    })
-                  }
-                >
-                  <Icon size={16} />
-                  <span>{e.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
 
-        <section className="settings-card rgb-basic-card">
-          <div className="rgb-section-heading">
-            <h2>{effect?.label ?? `Effect ${setting.mode}`}</h2>
-            <span>{zoneName}</span>
-          </div>
-          {!effect && (
-            <p className="rgb-inline-note">
-              The keyboard is on effect {setting.mode}, which OpenHE does not list for this board.
-              It is kept until you pick another.
-            </p>
-          )}
-          {info.canSwitchOff && (typeof zone === 'number' ? !!driver.setZoneOff : true) && (
-            <label className="drv-toggle-row">
-              <span>
-                <b>{zone === 'backlight' ? 'Backlight off' : `${zoneName} off`}</b>
-                <small className="drv-muted">Keeps the effect for when you turn it back on.</small>
-              </span>
-              <input type="checkbox" checked={!!off} onChange={e => setOff(e.target.checked)} />
-            </label>
-          )}
-          {!isOffMode && (
-            <div className="rgb-parameters">
-              <label>
-                Brightness{' '}
-                <strong>
-                  {zoneInfo.percent
-                    ? `${setting.brightness}%`
-                    : `${setting.brightness} / ${zoneInfo.brightnessMax}`}
-                </strong>
-                <input
-                  aria-label="Brightness"
-                  type="range"
-                  min={0}
-                  max={zoneInfo.brightnessMax}
-                  value={Math.min(setting.brightness, zoneInfo.brightnessMax)}
-                  onChange={e => change({ brightness: Number(e.target.value) })}
-                />
-              </label>
-              {speedMax !== null && (
-                <label>
-                  Speed{' '}
-                  <strong>
-                    {zoneInfo.percent
-                      ? `${setting.speed}%`
-                      : `${setting.speed + 1} / ${speedMax + 1}`}
-                  </strong>
-                  <input
-                    aria-label="Speed"
-                    type="range"
-                    min={0}
-                    max={speedMax}
-                    value={Math.min(setting.speed, speedMax)}
-                    onChange={e => change({ speed: Number(e.target.value) })}
-                  />
-                </label>
-              )}
-              {options.length > 1 && (
-                <div className="rgb-zone-tabs" role="group" aria-label="Direction">
-                  {options.map(({ o, i }) => (
-                    <button
-                      key={i}
-                      aria-pressed={setting.option === i}
-                      onClick={() => change({ option: i })}
-                    >
-                      {o}
+      <section className="settings-card drv-light-preview">
+        <div className="keyboard-stage drv-stage">
+          <Hero68Preview
+            model={model}
+            selectedKeys={
+              shown === 'perKey' ? new Set([...paintSel].map(keyIdOf)) : new Set<string>()
+            }
+            selectionEnabled={shown === 'perKey'}
+            onToggleKey={keyId => {
+              if (shown !== 'perKey') return;
+              const i = indexOfKeyId(keyId);
+              setPaintSel(prev => {
+                const next = new Set(prev);
+                if (next.has(i)) next.delete(i);
+                else next.add(i);
+                return next;
+              });
+            }}
+            onSelectKeys={keys =>
+              shown === 'perKey' && setPaintSel(new Set([...keys].map(indexOfKeyId)))
+            }
+            lightingFrame={preview}
+            lightingSource="local"
+          />
+        </div>
+        <span className="drv-muted drv-light-preview-note">
+          {shown === 'effects'
+            ? 'Preview of the colours; the keyboard animates its own effects.'
+            : shown === 'perKey'
+              ? 'Click or drag over keys to select them for painting.'
+              : shown === 'live'
+                ? 'The live effect as it plays.'
+                : 'Your keyboard’s key lighting.'}
+        </span>
+      </section>
+
+      <section className="settings-card drv-light-card">
+        <div className="drv-tabs drv-light-tabs" role="tablist" aria-label="Lighting">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={shown === id}
+              className={`drv-tab ${shown === id ? 'is-active' : ''}`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {shown === 'effects' && (
+          <div className="rgb-editor-layout drv-light-effects">
+            <div className="rgb-effect-library">
+              {(info.side || info.zones?.length) && (
+                <div className="rgb-zone-tabs" role="group" aria-label="Lighting zone">
+                  {[
+                    ['backlight', 'Keys'] as const,
+                    ...(info.side ? [['side', 'Edge light'] as const] : []),
+                    ...(info.zones ?? []).map(z => [z.area, z.label] as const)
+                  ].map(([id, label]) => (
+                    <button key={id} aria-pressed={zone === id} onClick={() => setZone(id)}>
+                      {label}
                     </button>
                   ))}
                 </div>
               )}
-              {usesColor && (
-                <div className="rgb-color-controls">
-                  <div className="rgb-color-header">
-                    <span className="rgb-color-label">Color</span>
-                    <div
-                      className={`rgb-custom-color-box ${setting.rainbow ? 'is-multicolor' : 'is-custom-active'}`}
-                    >
-                      <label className="rgb-color-picker-trigger" title="Effect color">
-                        <RgbColorPicker
-                          label="Effect color"
-                          value={hex(setting.color)}
-                          onChange={h => change({ color: fromHex(h), rainbow: false })}
-                        />
-                      </label>
-                      <span className="rgb-color-hex-input">
-                        {hex(setting.color).toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="rgb-swatch-grid" role="group" aria-label="Color">
+              <h2>Choose effect</h2>
+              <div className="rgb-mode-grid">
+                {zoneInfo.effects.map((e, i) => {
+                  const Icon =
+                    e.mode === zoneInfo.offMode
+                      ? Power
+                      : [Lightbulb, Waves, Sparkles, Palette][i % 4];
+                  return (
                     <button
-                      type="button"
-                      className="rgb-swatch-chip is-multicolor"
-                      aria-pressed={setting.rainbow}
-                      onClick={() => change({ rainbow: true })}
+                      key={e.mode}
+                      className={setting.mode === e.mode ? 'active' : ''}
+                      aria-pressed={setting.mode === e.mode}
+                      onClick={() =>
+                        change({
+                          mode: e.mode,
+                          option: e.options ? Math.min(setting.option, e.options.length - 1) : 0,
+                          speed: Math.min(setting.speed, e.speedMax ?? 4)
+                        })
+                      }
                     >
-                      <span className="rgb-swatch-dot is-rainbow" aria-hidden="true" />
-                      <span className="rgb-swatch-name">Rainbow</span>
+                      <Icon size={16} />
+                      <span>{e.label}</span>
                     </button>
-                    {SWATCHES.map(([name, c]) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className="rgb-swatch-chip"
-                        aria-pressed={!setting.rainbow && setting.color === c}
-                        onClick={() => change({ color: c, rainbow: false })}
-                      >
-                        <span
-                          className="rgb-swatch-dot"
-                          style={{ background: hex(c) }}
-                          aria-hidden="true"
-                        />
-                        <span className="rgb-swatch-name">{name}</span>
-                      </button>
-                    ))}
-                  </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rgb-basic-card">
+              <div className="rgb-section-heading">
+                <h2>{effect?.label ?? `Effect ${setting.mode}`}</h2>
+                <span>{zoneName}</span>
+              </div>
+              {!effect && (
+                <p className="rgb-inline-note">
+                  The keyboard is on effect {setting.mode}, which OpenHE does not list for this
+                  board. It is kept until you pick another.
+                </p>
+              )}
+              {info.canSwitchOff && (typeof zone === 'number' ? !!driver.setZoneOff : true) && (
+                <label className="drv-toggle-row">
+                  <span>
+                    <b>{zone === 'backlight' ? 'Backlight off' : `${zoneName} off`}</b>
+                    <small className="drv-muted">
+                      Keeps the effect for when you turn it back on.
+                    </small>
+                  </span>
+                  <input type="checkbox" checked={!!off} onChange={e => setOff(e.target.checked)} />
+                </label>
+              )}
+              {!isOffMode && (
+                <div className="rgb-parameters">
+                  <label>
+                    Brightness{' '}
+                    <strong>
+                      {zoneInfo.percent
+                        ? `${setting.brightness}%`
+                        : `${setting.brightness} / ${zoneInfo.brightnessMax}`}
+                    </strong>
+                    <input
+                      aria-label="Brightness"
+                      type="range"
+                      min={0}
+                      max={zoneInfo.brightnessMax}
+                      value={Math.min(setting.brightness, zoneInfo.brightnessMax)}
+                      onChange={e => change({ brightness: Number(e.target.value) })}
+                    />
+                  </label>
+                  {speedMax !== null && (
+                    <label>
+                      Speed{' '}
+                      <strong>
+                        {zoneInfo.percent
+                          ? `${setting.speed}%`
+                          : `${setting.speed + 1} / ${speedMax + 1}`}
+                      </strong>
+                      <input
+                        aria-label="Speed"
+                        type="range"
+                        min={0}
+                        max={speedMax}
+                        value={Math.min(setting.speed, speedMax)}
+                        onChange={e => change({ speed: Number(e.target.value) })}
+                      />
+                    </label>
+                  )}
+                  {options.length > 1 && (
+                    <div className="rgb-zone-tabs" role="group" aria-label="Direction">
+                      {options.map(({ o, i }) => (
+                        <button
+                          key={i}
+                          aria-pressed={setting.option === i}
+                          onClick={() => change({ option: i })}
+                        >
+                          {o}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {usesColor && (
+                    <div className="rgb-color-controls">
+                      <div className="rgb-color-header">
+                        <span className="rgb-color-label">Color</span>
+                        <div
+                          className={`rgb-custom-color-box ${setting.rainbow ? 'is-multicolor' : 'is-custom-active'}`}
+                        >
+                          <label className="rgb-color-picker-trigger" title="Effect color">
+                            <RgbColorPicker
+                              label="Effect color"
+                              value={hex(setting.color)}
+                              onChange={h => change({ color: fromHex(h), rainbow: false })}
+                            />
+                          </label>
+                          <span className="rgb-color-hex-input">
+                            {hex(setting.color).toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="rgb-swatch-grid" role="group" aria-label="Color">
+                        <button
+                          type="button"
+                          className="rgb-swatch-chip is-multicolor"
+                          aria-pressed={setting.rainbow}
+                          onClick={() => change({ rainbow: true })}
+                        >
+                          <span className="rgb-swatch-dot is-rainbow" aria-hidden="true" />
+                          <span className="rgb-swatch-name">Rainbow</span>
+                        </button>
+                        {SWATCHES.map(([name, c]) => (
+                          <button
+                            key={name}
+                            type="button"
+                            className="rgb-swatch-chip"
+                            aria-pressed={!setting.rainbow && setting.color === c}
+                            onClick={() => change({ color: c, rainbow: false })}
+                          >
+                            <span
+                              className="rgb-swatch-dot"
+                              style={{ background: hex(c) }}
+                              aria-hidden="true"
+                            />
+                            <span className="rgb-swatch-name">{name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-          {info.flagOrder && driver.setLightFlagOrder && (
-            <details className="drv-details">
-              <summary>Rainbow and solid colour swapped?</summary>
-              <p className="drv-muted">
-                Some RongYuan firmware reads the rainbow and solid-colour flag the other way round.
-                If picking Rainbow gives a solid colour (or the reverse), flip this.
-                {info.flagOrder.fromRegistry
-                  ? ' This board uses the board list’s setting.'
-                  : ' This board uses your setting.'}
-              </p>
-              <label className="drv-toggle-row">
-                <span>
-                  <b>Swapped flag order</b>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={info.flagOrder.swapped}
-                  onChange={e => {
-                    driver.setLightFlagOrder!(e.target.checked);
-                    setInfo(driver.lightingInfo!());
-                    change({});
-                  }}
-                />
-              </label>
-            </details>
-          )}
-          {info.colorCorrection && driver.getColorCorrection && (
-            <CorrectionControls key={area} driver={driver} area={area} zoneName={zoneName} />
-          )}
-        </section>
-      </div>
-      {info.capsColor && driver.setCapsLockColor && <CapsColorCard driver={driver} />}
-      <LiveEffectsCard driver={driver} />
-      {zone === 'backlight' && info.perKey && driver.setPerKeyColors && (
-        <PerKeyCard driver={driver} model={model} perKey={info.perKey} onWritten={load} />
-      )}
+          </div>
+        )}
+
+        {shown === 'perKey' && info.perKey && (
+          <PerKeyPanel
+            driver={driver}
+            perKey={info.perKey}
+            selected={paintSel}
+            setSelected={setPaintSel}
+            onPreview={setTabFrame}
+            onWritten={load}
+          />
+        )}
+
+        {shown === 'live' && <LiveEffectsPanel driver={driver} onPreview={setTabFrame} />}
+
+        {shown === 'general' && (
+          <div className="drv-light-general">
+            {info.capsColor && driver.setCapsLockColor && <CapsColorSection driver={driver} />}
+            {info.colorCorrection && driver.getColorCorrection && (
+              <CorrectionSection driver={driver} info={info} />
+            )}
+            {info.flagOrder && driver.setLightFlagOrder && (
+              <div className="drv-light-section">
+                <h3>Rainbow and solid colour swapped?</h3>
+                <p className="drv-muted">
+                  Some RongYuan firmware reads the rainbow and solid-colour flag the other way
+                  round. If picking Rainbow gives a solid colour (or the reverse), flip this.
+                  {info.flagOrder.fromRegistry
+                    ? ' This board uses the board list’s setting.'
+                    : ' This board uses your setting.'}
+                </p>
+                <label className="drv-toggle-row">
+                  <span>
+                    <b>Swapped flag order</b>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={info.flagOrder.swapped}
+                    onChange={e => {
+                      driver.setLightFlagOrder!(e.target.checked);
+                      setInfo(driver.lightingInfo!());
+                      change({});
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
-/** A zone's colour correction (white balance), where the board answers for it. */
-function CorrectionControls({
-  driver,
-  area,
-  zoneName
-}: {
-  driver: KeyboardDriver;
-  area: number;
-  zoneName: string;
-}) {
+/**
+ * What the effects tab previews: the backlight's colour (or a rainbow across
+ * the board) at its brightness; dark when it is off. The board animates the
+ * effect itself, so this is only the colours.
+ */
+function effectPreview(
+  driver: KeyboardDriver,
+  state: LightingState,
+  info: LightingInfo
+): LightingFrame {
+  const b = state.backlight;
+  if (
+    state.backlightOff ||
+    (info.backlight.offMode !== undefined && b.mode === info.backlight.offMode)
+  )
+    return {};
+  const k = Math.max(0.15, b.brightness / Math.max(1, info.backlight.brightnessMax));
+  const width = Math.max(1, driver.layout.width);
+  return Object.fromEntries(
+    driver.layout.keys.map((key, i) => [
+      keyIdOf(i),
+      hex(scale(b.rainbow ? hsv(((key.x + key.w / 2) / width) % 1, 1, 1) : b.color, k))
+    ])
+  );
+}
+
+/** Colour correction (white balance) of a zone picked here, where the board answers for it. */
+function CorrectionSection({ driver, info }: { driver: KeyboardDriver; info: LightingInfo }) {
+  const areas: Array<[number, string]> = [
+    [0, 'Keys'],
+    ...(info.side ? [[1, 'Edge light'] as [number, string]] : []),
+    ...(info.zones ?? []).map(z => [z.area, z.label] as [number, string])
+  ];
+  const [area, setArea] = useState(0);
   const [c, setC] = useState<ColorCorrection | null>(null);
   const [saved, setSaved] = useState<ColorCorrection | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
+    setMissing(false);
     driver.getColorCorrection!(area)
       .then(v => {
         setC(v);
         setSaved(v);
       })
-      .catch(() => setC(null));
+      .catch(() => setMissing(true));
   }, [driver, area]);
-  if (!c || !saved) return null;
-  const changed = c.r !== saved.r || c.g !== saved.g || c.b !== saved.b;
+  if (missing && area === 0) return null;
+  const changed = !!c && !!saved && (c.r !== saved.r || c.g !== saved.g || c.b !== saved.b);
   return (
-    <details className="drv-details">
-      <summary>Colour correction</summary>
+    <div className="drv-light-section">
+      <h3>Colour correction</h3>
       <p className="drv-muted">
-        How strongly {zoneName.toLowerCase()} drives red, green and blue, to even out a tint (white
-        looking blue, say). 255 is full.
+        How strongly each zone drives red, green and blue, to even out a tint (white looking blue,
+        say). 255 is full. Stored on the keyboard.
       </p>
-      <div className="rgb-parameters">
-        {(['r', 'g', 'b'] as const).map(ch => (
-          <label key={ch}>
-            {ch === 'r' ? 'Red' : ch === 'g' ? 'Green' : 'Blue'} <strong>{c[ch]}</strong>
-            <input
-              type="range"
-              min={0}
-              max={255}
-              value={c[ch]}
-              aria-label={`Colour correction ${ch}`}
-              onChange={e => setC({ ...c, [ch]: Number(e.target.value) })}
-            />
-          </label>
-        ))}
-      </div>
-      {error && <div className="drv-notice is-error">{error}</div>}
-      <span className="drv-toolbar-actions">
-        <button
-          type="button"
-          className="secondary-button"
-          disabled={!changed}
-          onClick={() => setC(saved)}
-        >
-          Undo
-        </button>
-        <button
-          type="button"
-          className="apply-button"
-          disabled={!changed}
-          onClick={() =>
-            void driver.setColorCorrection!(area, c).then(
-              () => {
-                setSaved(c);
-                setError(null);
-              },
-              err => setError(err instanceof Error ? err.message : String(err))
-            )
-          }
-        >
-          Save
-        </button>
-      </span>
-    </details>
+      {areas.length > 1 && (
+        <div className="rgb-zone-tabs" role="group" aria-label="Zone to correct">
+          {areas.map(([a, label]) => (
+            <button key={a} aria-pressed={area === a} onClick={() => setArea(a)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {missing ? (
+        <p className="drv-muted">This zone does not report a colour correction.</p>
+      ) : c && saved ? (
+        <>
+          <div className="rgb-parameters">
+            {(['r', 'g', 'b'] as const).map(ch => (
+              <label key={ch}>
+                {ch === 'r' ? 'Red' : ch === 'g' ? 'Green' : 'Blue'} <strong>{c[ch]}</strong>
+                <input
+                  type="range"
+                  min={0}
+                  max={255}
+                  value={c[ch]}
+                  aria-label={`Colour correction ${ch}`}
+                  onChange={e => setC({ ...c, [ch]: Number(e.target.value) })}
+                />
+              </label>
+            ))}
+          </div>
+          {error && <div className="drv-notice is-error">{error}</div>}
+          <span className="drv-toolbar-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={!changed}
+              onClick={() => setC(saved)}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              className="apply-button"
+              disabled={!changed}
+              onClick={() =>
+                void driver.setColorCorrection!(area, c).then(
+                  () => {
+                    setSaved(c);
+                    setError(null);
+                  },
+                  err => setError(err instanceof Error ? err.message : String(err))
+                )
+              }
+            >
+              Save
+            </button>
+          </span>
+        </>
+      ) : (
+        <p className="drv-muted">Reading…</p>
+      )}
+    </div>
   );
 }
 
 /** The Caps Lock light's colour (write-only: the board does not report it). */
-function CapsColorCard({ driver }: { driver: KeyboardDriver }) {
+function CapsColorSection({ driver }: { driver: KeyboardDriver }) {
   const [color, setColor] = useState(0xffffff);
   const [note, setNote] = useState<string | null>(null);
   return (
-    <section className="settings-card rgb-basic-card">
-      <div className="rgb-section-heading">
-        <h2>Caps Lock light</h2>
-        <span>On keyboards with a Caps Lock indicator</span>
-      </div>
+    <div className="drv-light-section">
+      <h3>Caps Lock light</h3>
+      <p className="drv-muted">
+        The colour of the Caps Lock indicator, on keyboards that have one. The keyboard does not
+        report it back, so this shows the last colour picked here.
+      </p>
       <div className="rgb-color-header">
         <span className="rgb-color-label">Color</span>
         <div className="rgb-custom-color-box is-custom-active">
@@ -492,6 +642,6 @@ function CapsColorCard({ driver }: { driver: KeyboardDriver }) {
         </button>
       </div>
       {note && <p className="rgb-inline-note">{note}</p>}
-    </section>
+    </div>
   );
 }

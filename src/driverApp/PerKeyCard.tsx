@@ -1,16 +1,15 @@
 /**
- * Per-key colours on the Lighting page: paint keys on the board's own
- * picture and write the pattern. Boards that cannot read their pattern back
+ * Per-key colours on the Lighting page: paint keys selected on the page's
+ * preview (the board's own picture) and write the pattern. Boards that cannot read their pattern back
  * (RongYuan) get it kept on this computer, per board.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { Eraser, Paintbrush } from 'lucide-react';
-import Hero68Preview from '../components/Hero68Preview';
 import RgbColorPicker from '../components/RgbColorPicker';
-import type { HeroDeviceModelId } from '../keyboard/devices';
 import type { KeyboardDriver, PerKeyLighting } from '../drivers/types';
-import { indexOfKeyId, keyIdOf } from './boardModel';
+import type { LightingFrame } from '../keyboard/lightingPreviewBus';
+import { keyIdOf } from './boardModel';
 import { SaveBar } from './SaveBar';
 
 type Pattern = Array<number | null>;
@@ -49,22 +48,27 @@ function groupOf(driver: KeyboardDriver, legends: string[]): number[] {
   );
 }
 
-export function PerKeyCard({
+export function PerKeyPanel({
   driver,
-  model,
   perKey,
+  selected,
+  setSelected,
+  onPreview,
   onWritten
 }: {
   driver: KeyboardDriver;
-  model: HeroDeviceModelId;
   perKey: PerKeyLighting;
+  /** Keys selected on the page's preview (layout indexes). */
+  selected: ReadonlySet<number>;
+  setSelected: (keys: Set<number>) => void;
+  /** The pattern as the preview should show it. */
+  onPreview: (frame: LightingFrame) => void;
   /** After a write that may have changed the effect. */
   onWritten: () => void;
 }) {
   const n = driver.layout.keys.length;
   const [saved, setSaved] = useState<Pattern | null>(null);
   const [draft, setDraft] = useState<Pattern | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [brush, setBrush] = useState(0x00d8ff);
   const [show, setShow] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -101,6 +105,13 @@ export function PerKeyCard({
     [driver]
   );
 
+  useEffect(() => {
+    if (draft)
+      onPreview(
+        Object.fromEntries(draft.flatMap((c, i) => (c === null ? [] : [[keyIdOf(i), hex(c)]])))
+      );
+  }, [draft, onPreview]);
+
   if (error && !draft) return <div className="drv-notice is-error">{error}</div>;
   if (!draft || !saved) return <div className="drv-notice">Reading per-key colours…</div>;
 
@@ -109,45 +120,19 @@ export function PerKeyCard({
     setDraft(d => d && d.map((v, i) => (selected.has(i) ? c : v)));
     setJustSaved(false);
   };
-  const frame = Object.fromEntries(
-    draft.flatMap((c, i) => (c === null ? [] : [[keyIdOf(i), hex(c)]]))
-  );
 
   return (
-    <section className="settings-card drv-per-key">
-      <div className="rgb-section-heading">
-        <h2>Per-key colours</h2>
-        <span>
-          {perKey.readable ? 'Read from the keyboard' : 'Kept on this computer for this board'}
-        </span>
-      </div>
+    <div className="drv-per-key">
       <p className="rgb-inline-note">
-        Select keys on the picture, pick a colour and paint them.{' '}
+        Select keys on the preview above, pick a colour and paint them.{' '}
         {perKey.overlay
           ? 'Painted keys sit on top of any effect; the Per-key colours effect lights only them.'
           : 'The Per-key colours effect shows the pattern; unpainted keys stay dark.'}
-        {!perKey.readable &&
-          ' The keyboard cannot send its pattern back, so OpenHE remembers the last one you wrote.'}
+        {perKey.readable
+          ? ' Read from the keyboard.'
+          : ' The keyboard cannot send its pattern back, so OpenHE remembers the last one you wrote on this computer.'}
       </p>
       {error && <div className="drv-notice is-error">{error}</div>}
-      <div className="keyboard-stage drv-stage drv-per-key-board">
-        <Hero68Preview
-          model={model}
-          selectedKeys={new Set([...selected].map(keyIdOf))}
-          onToggleKey={keyId => {
-            const i = indexOfKeyId(keyId);
-            setSelected(prev => {
-              const next = new Set(prev);
-              if (next.has(i)) next.delete(i);
-              else next.add(i);
-              return next;
-            });
-          }}
-          onSelectKeys={keys => setSelected(new Set([...keys].map(indexOfKeyId)))}
-          lightingFrame={frame}
-          lightingSource="local"
-        />
-      </div>
       <div className="rgb-key-paint-tools">
         <div className="rgb-key-paint-selection">
           <span role="status" aria-live="polite">
@@ -256,6 +241,6 @@ export function PerKeyCard({
           }
         }}
       />
-    </section>
+    </div>
   );
 }

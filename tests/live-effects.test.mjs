@@ -11,7 +11,7 @@ async function bundle(path) {
 }
 const fx = await bundle('src/driverApp/liveEffects.ts')
 const keys = Array.from({ length: 10 }, (_, i) => ({ x: i + 0.5, y: 0.5 }))
-const base = { color: 0xff0000, speed: 1, brightness: 1 }
+const base = { rainbow: false, colors: [0xff0000], speed: 1, brightness: 1 }
 
 test('every effect gives a colour per key, within range', () => {
   for (const { id } of fx.LIVE_EFFECTS) {
@@ -38,8 +38,25 @@ test('brightness scales, depth follows the key, ripples start on a press', () =>
   assert.equal(mem.ripples.length, 1)
 })
 
+test('custom colours: gradients loop for waves, run first to last for depth', () => {
+  const p = { ...base, effect: 'wave', colors: [0xff0000, 0x0000ff] }
+  assert.equal(fx.colorAt(p, 0), 0xff0000)
+  assert.equal(fx.colorAt(p, 0.5), 0x0000ff)
+  assert.equal(fx.colorAt(p, 0.25), 0x800080)
+  assert.equal(fx.colorAt(p, 1, false), 0x0000ff)
+  assert.equal(fx.colorAt({ ...p, colors: [0x123456] }, 0.7), 0x123456)
+  // depth: the first colour at a light press, the last at the bottom
+  const d = fx.renderFrame({ ...p, effect: 'depth' }, keys, 0, fx.newMemory(), [1])
+  assert.equal(d[0], 0x0000ff)
+  // breathing takes turns
+  const b1 = fx.renderFrame({ ...p, effect: 'breathe' }, keys, 1570, fx.newMemory())[0]
+  const b2 = fx.renderFrame({ ...p, effect: 'breathe' }, keys, 1570 + 3142, fx.newMemory())[0]
+  assert.ok((b1 & 0xff0000) > 0 && (b1 & 0xff) === 0)
+  assert.ok((b2 & 0xff) > 0 && (b2 & 0xff0000) === 0)
+})
+
 test('strips for edge lights', () => {
-  const strip = fx.renderStrip({ ...base, effect: 'wave' }, 12, 0)
+  const strip = fx.renderStrip({ ...base, rainbow: true, effect: 'wave' }, 12, 0)
   assert.equal(strip.length, 12)
   assert.notEqual(strip[0], strip[6])
 })
