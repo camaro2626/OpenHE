@@ -111,7 +111,7 @@ export function DriverApp({
     setDisplayStepMm(driver.capabilities.travelStepMm);
     return id;
   }, [driver]);
-  const perf = useOpenAulaPerformance(model, actuation, caps.travelStepMm);
+  const perf = useOpenAulaPerformance(model, actuation, caps.travelStepMm, caps.travelMm);
   const sw = useSwitchSetup(driver, model);
   const hall = useDriverHall(driver, i => actuation.draft?.[i]?.actuationMm);
 

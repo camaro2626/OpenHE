@@ -10,6 +10,7 @@ import { formatMillimeters, selectionHasMixedValues, snapToStep } from '../app/h
 import type { KeyActuation } from '../drivers/types';
 import { heroLayout } from '../keyboard/layout';
 import type { HeroDeviceModelId } from '../keyboard/devices';
+import { constrainActuation } from './actuationLimits';
 import { indexOfKeyId, keyIdOf } from './boardModel';
 import type { ActuationDraft } from './actuationDraft';
 
@@ -24,7 +25,9 @@ export function useOpenAulaPerformance(
   model: HeroDeviceModelId,
   state: ActuationDraft,
   /** The board's smallest step: labels show it when finer than 0.005 mm. */
-  stepMm = 0.005
+  stepMm = 0.005,
+  /** Full travel, for the limits between settings (actuationLimits). */
+  travelMm = 4
 ) {
   const { draft, setDraft } = state;
   const keyIds = useMemo(() => heroLayout(model).keyIds, [model]);
@@ -80,11 +83,11 @@ export function useOpenAulaPerformance(
         const next = d.slice();
         for (const id of selectedKeys) {
           const i = indexOfKeyId(id);
-          if (next[i]) next[i] = fn(next[i]);
+          if (next[i]) next[i] = constrainActuation(fn(next[i]), travelMm);
         }
         return next;
       }),
-    [selectedKeys, setDraft]
+    [selectedKeys, setDraft, travelMm]
   );
 
   const actuation = pick(selectedKeys, actuationByKey, 2);
@@ -198,6 +201,8 @@ export function useOpenAulaPerformance(
       map(a => a.releaseMm ?? a.actuationMm)
     ),
     setReleaseForSelection: (v: number) => update(a => ({ ...a, releaseMm: v })),
+    /** The release point's deepest value: the shallowest actuation point selected. */
+    releaseMax: Math.min(...[...selectedKeys].map(id => actuationByKey[id] ?? Infinity), travelMm),
     keyIdOf
   };
 }

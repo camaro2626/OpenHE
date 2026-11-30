@@ -313,7 +313,11 @@ export function DriverActuationPage(props: Props & { hall: Hall; sw?: SwitchSetu
                 mixed: perf.releaseMixed,
                 onChange: perf.setReleaseForSelection,
                 min: Math.max(driver.capabilities.travelStepMm, 0.1),
-                max: driver.capabilities.ranges?.actuation?.max ?? driver.capabilities.travelMm,
+                // never deeper than the actuation point (actuationLimits)
+                max: Math.min(
+                  perf.releaseMax,
+                  driver.capabilities.ranges?.actuation?.max ?? driver.capabilities.travelMm
+                ),
                 step:
                   driver.capabilities.travelStepMm > 0 ? driver.capabilities.travelStepMm : 0.01,
                 rapidTriggerOn: perf.rapidTrigger && !perf.rapidTriggerMixed
