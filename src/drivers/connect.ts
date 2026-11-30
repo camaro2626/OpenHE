@@ -17,6 +17,10 @@ import { DriverError, type KeyboardDriver } from './types';
 type NavigatorHid = {
   getDevices(): Promise<HidDeviceLike[]>;
   requestDevice(options: { filters: object[] }): Promise<HidDeviceLike[]>;
+  addEventListener?(
+    type: 'connect' | 'disconnect',
+    listener: (event: { device: HidDeviceLike }) => void
+  ): void;
 };
 
 export function webHid(): NavigatorHid | null {

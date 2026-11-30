@@ -307,6 +307,17 @@ test('report rate and factory reset', async () => {
   await d.setOptions({ pollingRateHz: 8000 })
   assert.equal(state.rate, 0)
   await assert.rejects(d.setOptions({ pollingRateHz: 2000 }), /not offered/)
+  // the board leaves USB to apply a rate, before or instead of answering:
+  // not an error (the workspace waits for it to come back)
+  const inner = transport.exchange.bind(transport)
+  transport.exchange = async (req, t, accept) => {
+    if (req[0] === 0x02 && req[1] === 0x05 && req[2] === 2) throw new Error('Keyboard did not answer')
+    return inner(req, t, accept)
+  }
+  await d.setOptions({ pollingRateHz: 125 })
+  transport.exchange = async () => { throw new Error('something else') }
+  await assert.rejects(d.setOptions({ pollingRateHz: 125 }), /something else/)
+  transport.exchange = inner
   await d.factoryReset()
   assert.equal(state.resets, 1)
 })

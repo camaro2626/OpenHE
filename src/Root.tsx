@@ -16,6 +16,12 @@ export function Root() {
     void driverConnection.restore();
   }, []);
   if (conn.state === 'connected')
-    return <DriverApp key={conn.driver.info.name} driver={conn.driver} />;
+    return (
+      <DriverApp
+        key={conn.driver.info.name}
+        driver={conn.driver}
+        reconnecting={conn.reconnecting ?? false}
+      />
+    );
   return mode === 'aula' ? <App /> : <Landing />;
 }

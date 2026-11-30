@@ -1098,7 +1098,13 @@ export class SparklinkDriver implements KeyboardDriver {
     const code = REPORT_RATES_HZ.indexOf(options.pollingRateHz as (typeof REPORT_RATES_HZ)[number]);
     if (code < 0 || !this.rateCodes.includes(code))
       throw new DriverError(`${options.pollingRateHz} Hz is not offered by this keyboard.`);
-    await this.ask(rateWrite(code));
+    try {
+      await this.ask(rateWrite(code));
+    } catch (err) {
+      // the board re-enumerates on USB to apply a new rate, and may drop off
+      // before it answers; the workspace reconnects to it (driverApp/store)
+      if (!droppedOff(err)) throw err;
+    }
   }
 
   /** Every profile, keymap and setting back to factory. */
@@ -1225,6 +1231,12 @@ const macroId = (h: SlMacroHeader, actions: readonly SlMacroAction[]) =>
     h.mode,
     actions.map(a => [a.press, a.delayMs, a.code])
   ]);
+
+/** A request lost because the board left USB (or never answered before leaving). */
+function droppedOff(err: unknown): boolean {
+  if (err instanceof DOMException) return true; // NotFoundError, InvalidStateError, NetworkError
+  return err instanceof Error && /did not answer/i.test(err.message);
+}
 
 /** Steps as board actions; a tap is a press and a release. */
 function stepsToActions(steps: readonly MacroStep[]): SlMacroAction[] {

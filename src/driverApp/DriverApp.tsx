@@ -80,7 +80,14 @@ const FAMILY_NAME: Partial<Record<KeyboardDriver['id'], string>> = {
 type NavItem<T> = { id: T; label: string; icon: ReactNode; show: boolean };
 
 /** Workspace for boards behind the driver layer (OpenHE firmware, RongYuan), laid out like OpenAula. */
-export function DriverApp({ driver }: { driver: KeyboardDriver }) {
+export function DriverApp({
+  driver,
+  reconnecting = false
+}: {
+  driver: KeyboardDriver;
+  /** The board dropped off USB and is expected back (store.ts). */
+  reconnecting?: boolean;
+}) {
   const caps = driver.capabilities;
   const confirmable = driver as KeyboardDriver & { needsLayoutConfirmation?: boolean };
   const [rail, setRail] = useState<Rail>(
@@ -316,6 +323,14 @@ export function DriverApp({ driver }: { driver: KeyboardDriver }) {
 
   return (
     <div className={`app-shell drv-app ${compact ? 'is-sidebar-compact' : ''}`}>
+      {reconnecting && (
+        <div className="drv-reconnecting" role="status" aria-live="polite">
+          <div className="drv-reconnecting-card">
+            <b>Reconnecting…</b>
+            <span>The keyboard dropped off USB, as it does to apply some settings.</span>
+          </div>
+        </div>
+      )}
       <aside className="rail">
         <div className="brand-mark">
           <img src={logo} alt={BRAND.displayName} />
