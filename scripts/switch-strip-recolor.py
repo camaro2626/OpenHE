@@ -127,7 +127,7 @@ RECIPES = {
     'purple-heart-magneto': ('ttc-kom-rgb', ('colour', '#5a1fb5'), ('keep', None), ('keep', None)),
     'sacred-heart-magneto': ('ttc-kom-rgb', ('colour', WHITE), ('keep', None), ('keep', None)),
     # the KOM RGB's bottom is clear: a light mint tint through it, rather than walls
-    'green-snake': ('ttc-kom-rgb', ('colour', '#a8f0cc'), ('keep', None), ('translucent', '#a8f0cc')),
+    'green-snake': ('ttc-kom-rgb', ('colour', '#5fd98f'), ('keep', None), ('translucent', '#5fd98f')),
     # TTC KOM POM (POM Magneto King): all opaque
     'sun-god': ('ttc-kom-pom', ('colour', '#ff8a1c'), ('opaque', '#1b1c1f'), ('opaque', '#ff7a00')),
     'white-snake': ('ttc-kom-pom', ('colour', WHITE), ('opaque', '#c8cbd0'), ('opaque', WHITE)),
