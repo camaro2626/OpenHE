@@ -410,6 +410,49 @@ export class SparklinkDriver implements KeyboardDriver {
       next.get(row)![col] = code;
     });
     await this.writeRows(layer, next);
+    if (layer === 0) await this.refreshSocd(profile, next);
+  }
+
+  /**
+   * A SOCD pair stores both keys' keycodes when it is set. After the base
+   * layer changes, pairs whose keys now type something else are written
+   * again with the new keycodes (same partner, rule and delay), so a remapped
+   * key does not keep typing its old character.
+   */
+  private async refreshSocd(profile: number, base: Map<number, number[]>) {
+    const current = await this.readHigherKeys(profile);
+    const own = (p: { row: number; col: number }) => base.get(p.row)?.[p.col] ?? 0;
+    const values = [...current];
+    const done = new Set<number>();
+    let wrote = false;
+    for (let key = 0; key < current.length; key++) {
+      const hk = current[key];
+      if (done.has(key) || hk.mode !== HK.SOCD || !('partner' in hk)) continue;
+      const me = this.positions[key];
+      const other = this.positions.findIndex(
+        p => p.row === hk.partner.row && p.col === hk.partner.col
+      );
+      const partner = other >= 0 ? current[other] : null;
+      done.add(other);
+      const want: [number, number] = [own(me), own(hk.partner)];
+      if (hk.codes[0] === want[0] && hk.codes[1] === want[1]) continue;
+      const [first, second] = setSocdPair(
+        { ...me, code: want[0] },
+        { ...hk.partner, code: want[1] },
+        hk.rule,
+        hk.delayMs
+      );
+      await this.ask(first);
+      await this.ask(second);
+      values[key] = { ...hk, codes: want };
+      if (other >= 0 && partner && partner.mode === HK.SOCD && 'partner' in partner)
+        values[other] = { ...partner, codes: [want[1], want[0]] };
+      wrote = true;
+    }
+    if (wrote) {
+      await this.ask(save(Area.HIGHER_KEY));
+      this.hkCache = { profile, values };
+    }
   }
 
   private checkLayer(layer: number) {
@@ -1015,15 +1058,23 @@ export class SparklinkDriver implements KeyboardDriver {
     ]);
   }
 
+  /** Each area's `open` value before OpenHE switched it off. */
+  private readonly litRows = new Map<number, number>();
+
   private async switchAreas(list: ReadonlyArray<readonly [number, boolean | undefined]>) {
     if (!this.light) throw new DriverError(`${this.info.name} has no lighting OpenHE can set.`);
     let wrote = false;
     for (const [area, value] of list) {
       if (value === undefined || !this.light.areas.includes(area)) continue;
       const base = parseLightBase(await this.ask(getLightBase(area)));
-      // keys with two LED rows light both; other areas take on/off
-      const open = value ? 0 : area === 0 && this.light.double ? LIGHT_OPEN_BOTH : 1;
       if ((base.open === 0) === value) continue;
+      // switching off remembers which rows were lit, so switching on brings
+      // the same back (keys with two LED rows: 1 lower, 2 upper, 3 both);
+      // never seen lit: both rows on such keys, else on
+      if (value) this.litRows.set(area, base.open);
+      const open = value
+        ? 0
+        : (this.litRows.get(area) ?? (area === 0 && this.light.double ? LIGHT_OPEN_BOTH : 1));
       await this.ask(setLightBase(area, { ...base, open }));
       wrote = true;
     }

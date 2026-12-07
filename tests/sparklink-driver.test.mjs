@@ -407,6 +407,19 @@ test('advanced keys: SOCD pairs, tap-hold, toggle; vendor-only kinds left alone'
   assert.deepEqual([mt[5] | (mt[6] << 8), mt[7] | (mt[8] << 8), mt[9] | (mt[10] << 8)], [0x29, 0xe0, 220])
   const tgl = rec(0, 2)
   assert.deepEqual([tgl[4], tgl[5] | (tgl[6] << 8), tgl[7] | (tgl[8] << 8)], [4, 0x1e, 300])
+  // remapping A on the base layer: the SOCD pair takes the new keycode (both records)
+  const map = await d.getKeymap(0, 0)
+  map[31] = 0x0d // J
+  await d.setKeymap(0, 0, map)
+  const a2 = rec(2, 1), b2 = rec(2, 3)
+  assert.equal(a2[7] | (a2[8] << 8), cfg[0].keys[0][2][1])
+  assert.equal(b2[9] | (b2[10] << 8), cfg[0].keys[0][2][1])
+  assert.equal(a2[13], 1); assert.equal(b2[13], 2) // rule kept
+  // remapping a key outside any pair rewrites no pair
+  const hkWrites = state.writes.filter(w => w[0] === 'hk').length
+  map[5] = 0x0e
+  await d.setKeymap(0, 0, map)
+  assert.equal(state.writes.filter(w => w[0] === 'hk').length, hkWrites)
   assert.ok(state.saves.includes(0x05))
   assert.ok(cfg[0].hk.has('1:5')) // the vendor's MPT survives
   // read back exactly what was written
@@ -552,6 +565,11 @@ test('lighting: effect, 0-100 brightness and speed, palette colour, on/off, edge
   assert.equal(state.light[1].base[0], 1)
   // the effect was kept
   assert.equal(state.light[0].base[1], 4)
+  // only the upper row lit (2): off and back on brings the upper row back, not both
+  state.light[0].base[0] = 2
+  await d.setLightsOff({ backlightOff: true })
+  await d.setLightsOff({ backlightOff: false })
+  assert.equal(state.light[0].base[0], 2)
   await d.setSideLight({ ...s.side, speed: 90 })
   assert.equal(state.light[1].base[3], 90)
 })
