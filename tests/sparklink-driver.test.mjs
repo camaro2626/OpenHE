@@ -143,7 +143,7 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
         break
       case 0x1001: out[2] = 0x81; out[3] = state.pad; break
       case 0x1002: state.pad = req[2]; break
-      case 0x0208: out[3] = decor ? 3 : 2; out.set([0, 87, 6, 21, 1, 12, 1, 12, ...(decor ? [2, 5, 1, 8] : [])], 4); break
+      case 0x0208: out[3] = decor ? 3 : 2; out.set([0, 20, 6, 21, 1, 5, 1, 12, ...(decor ? [2, 4, 1, 8] : [])], 4); break
       case 0x020a: out[3] = 1; break
       case 0x0207: out[3] = axes.length; axes.forEach((a, i) => out.set(le(a), 4 + i * 2)); break
       case 0x0206:
@@ -160,6 +160,7 @@ function fakeBoard({ magnetic = true, rows = [15, 15, 14, 14, 10], profiles = 4,
         else if (req[3] === 2) out.set(a.corr ?? [255, 255, 255], 4)
         break
       }
+      case 0x0506: state.caps = [...req.subarray(2, 5)]; break
       case 0x0503: out[2] = req[2]; out[3] = req[3]; out.set(state.cells.slice(req[3] * 15, req[3] * 15 + 15).flat(), 4); break
       case 0x0504: {
         for (let i = 0; i < 15; i++) state.cells[req[3] * 15 + i] = [...req.subarray(4 + i * 4, 8 + i * 4)]
@@ -724,9 +725,13 @@ test('more light zones, colour correction, Caps Lock colour and live frames', as
   assert.deepEqual(await d.getColorCorrection(0), { r: 255, g: 255, b: 255 })
   await d.setColorCorrection(0, { r: 250, g: 300, b: -4 })
   assert.deepEqual(state.light[0].corr, [250, 255, 0])
-  // Caps Lock: B G R, no reply expected
+  // Caps Lock: B G R, answered (the SDK waits for it)
   await d.setCapsLockColor(0x123456)
-  assert.deepEqual(state.sentNoReply.at(-1).slice(0, 5), [0x05, 0x06, 0x56, 0x34, 0x12])
+  assert.deepEqual(state.caps, [0x56, 0x34, 0x12])
+  // each light offers as many effects as the board says: the keys' named, the others numbered
+  assert.equal(info.backlight.effects.length, 20)
+  assert.deepEqual(info.side.effects.map(e => e.label), ['Effect 1', 'Effect 2', 'Effect 3', 'Effect 4', 'Effect 5'])
+  assert.equal(info.zones[0].zone.effects.length, 4)
   // a live frame: every key cell in 9 chunks, then the zones; nothing stored
   state.sentNoReply = []
   const keys = d.layout.keys.map((_, i) => (i === 0 ? 0xff0000 : null))

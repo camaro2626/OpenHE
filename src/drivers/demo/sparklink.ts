@@ -216,7 +216,7 @@ function sparklinkBoard(): ReportTransport {
         break;
       case 0x0208:
         o[3] = 2;
-        o.set([0, 87, 6, 21, 1, 12, 1, 12], 4);
+        o.set([0, 20, 6, 21, 1, 5, 1, 12], 4);
         break;
       case 0x020a:
         o[3] = 1;
@@ -288,6 +288,8 @@ function sparklinkBoard(): ReportTransport {
         for (let i = 0; i < 60; i++) macros[q[2]].a[q[3] * 60 + i] = q[4 + i];
         o[2] = q[2];
         o[3] = q[3];
+        break;
+      case 0x0506: // Caps Lock colour: answered, nothing to show it on
         break;
       default:
         o[1] = 0xff;

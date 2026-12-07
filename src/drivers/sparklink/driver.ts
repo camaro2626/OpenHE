@@ -197,6 +197,8 @@ export class SparklinkDriver implements KeyboardDriver {
       grid: { rows: number; cols: number };
       /** LEDs in each area (rows x cols), for live frames. */
       leds?: Record<number, number>;
+      /** How many effects each area has (the area list's count). */
+      effects?: Record<number, number>;
     } | null = null,
     /** Keys take a switch from Sparklink's catalog (axisV2Id); see `switchCatalog`. */
     private readonly unlimitedSwitches = false
@@ -309,7 +311,8 @@ export class SparklinkDriver implements KeyboardDriver {
           // the base read must work before lighting is offered
           await ask(getLightBase(0));
           const leds = Object.fromEntries(list.map(a => [a.index, a.rows * a.cols]));
-          return { areas, double, grid: { rows: keys.rows, cols: keys.cols }, leds };
+          const effects = Object.fromEntries(list.map(a => [a.index, a.count]));
+          return { areas, double, grid: { rows: keys.rows, cols: keys.cols }, leds, effects };
         }, null)
       : null;
 
@@ -747,10 +750,15 @@ export class SparklinkDriver implements KeyboardDriver {
   // ------------------------------------------------------------ lighting
 
   lightingInfo(): LightingInfo {
-    const zone: LightZone = { effects: SL_EFFECTS, brightnessMax: LIGHT_MAX, percent: true };
+    const zoneOf = (area: number): LightZone => ({
+      effects: effectsFor(area, this.light?.effects?.[area] ?? 0),
+      brightnessMax: LIGHT_MAX,
+      percent: true
+    });
+    const zone = zoneOf(0);
     return {
       backlight: zone,
-      ...(this.light?.areas.includes(1) ? { side: zone } : {}),
+      ...(this.light?.areas.includes(1) ? { side: zoneOf(1) } : {}),
       canSwitchOff: true,
       ...(this.cellsOf().some(c => c.length)
         ? { perKey: { mode: LIGHT_PER_KEY_MODE, readable: true, overlay: true } }
@@ -760,7 +768,7 @@ export class SparklinkDriver implements KeyboardDriver {
             zones: this.extraAreas().map(area => ({
               area,
               label: `Decoration light ${area}`,
-              zone
+              zone: zoneOf(area)
             }))
           }
         : {}),
@@ -938,10 +946,8 @@ export class SparklinkDriver implements KeyboardDriver {
   }
 
   async setCapsLockColor(color: number): Promise<void> {
-    // the SDK sends it without waiting for an answer
-    const pkt = capsColor(color & 0xffffff);
-    if (this.transport.send) await this.transport.send(pkt);
-    else await this.ask(pkt);
+    // the SDK waits for the board's answer (sendData)
+    await this.ask(capsColor(color & 0xffffff));
   }
 
   async getColorCorrection(area: number): Promise<ColorCorrection> {
@@ -1352,6 +1358,21 @@ const SL_EFFECTS: LightEffect[] = [
   fx(18, 'Reactive: row'),
   fx(19, 'Reactive: wide')
 ];
+
+/**
+ * The effects an area offers: the board says how many (the area list's
+ * count, as in the SDK's example: 20 for the keys, 5 for a strip). The keys'
+ * are named (SL_EFFECTS); other lights' effects are not documented, so they
+ * are numbered. A board that reports no count gets the full key list.
+ */
+function effectsFor(area: number, count: number): LightEffect[] {
+  if (area === 0)
+    return count > 0 && count < SL_EFFECTS.length ? SL_EFFECTS.slice(0, count) : SL_EFFECTS;
+  if (count <= 0) return SL_EFFECTS;
+  return Array.from({ length: count }, (_, mode) =>
+    fx(mode, `Effect ${mode + 1}`, mode === 0 ? {} : { options: DIR })
+  );
+}
 
 function toLightSetting(base: SlLightBase, palette: number[][]): LightSetting {
   const [b, g, r] = palette[base.colorSlot > 0 ? base.colorSlot & 7 : 1] ?? [255, 255, 255];
