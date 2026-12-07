@@ -288,7 +288,7 @@ export function GeneralSettingsPage({
             <Section
               first
               title="Gamepad mode"
-              text="The keyboard can show up as a game controller instead of a keyboard. Switching makes it reconnect."
+              text="The keyboard can show up as a game controller instead of a keyboard. Switching makes it reconnect; to change controller kind, go back to Keyboard first."
             >
               <div className="device-option-list polling-options">
                 {(
@@ -304,7 +304,11 @@ export function GeneralSettingsPage({
                       type="button"
                       key={m}
                       className={`device-option-row ${options.gamepadMode === m ? 'is-selected' : ''}`}
-                      disabled={busy}
+                      // one controller kind to the other goes through Keyboard (the SDK's order)
+                      disabled={
+                        busy ||
+                        (m !== 'off' && options.gamepadMode !== 'off' && options.gamepadMode !== m)
+                      }
                       onClick={() => setOpt({ gamepadMode: m }, 'Setting the gamepad mode', false)}
                     >
                       <span className="device-radio-dot" aria-hidden="true" />

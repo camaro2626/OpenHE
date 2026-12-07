@@ -207,7 +207,12 @@ const accentFor = (c: SwitchCatalogEntry) =>
 export const switchOptionId = (catalogId: string) => `drv:${catalogId}` as SwitchTone;
 export const catalogIdOf = (optionId: string) => optionId.replace(/^drv:/, '');
 
-export function useSwitchSetup(driver: KeyboardDriver, model: HeroDeviceModelId) {
+export function useSwitchSetup(
+  driver: KeyboardDriver,
+  model: HeroDeviceModelId,
+  /** The profile shown: boards that keep switches per profile (Sparklink) are read again. */
+  profile: number | null = null
+) {
   const catalog = useMemo(() => driver.switchCatalog?.() ?? [], [driver]);
   const [saved, setSaved] = useState<SwitchSetup | null>(null);
   const [draft, setDraft] = useState<SwitchSetup | null>(null);
@@ -252,7 +257,8 @@ export function useSwitchSetup(driver: KeyboardDriver, model: HeroDeviceModelId)
         setDraft(structuredClone(s));
       })
       .catch(err => setError(err instanceof Error ? err.message : String(err)));
-  }, [driver, catalog.length]);
+    // the profile picked in the sidebar is the one the board reads from
+  }, [driver, catalog.length, profile]);
   useEffect(reload, [reload]);
 
   const optionOfKey = useCallback(

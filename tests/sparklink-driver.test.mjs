@@ -333,6 +333,10 @@ test('report rate and factory reset', async () => {
   assert.deepEqual(await d.getOptions(), { pollingRateHz: 1000 })
   await d.setOptions({ pollingRateHz: 8000 })
   assert.equal(state.rate, 0)
+  // the rate it already has: nothing written (the board would re-enumerate)
+  const rateWrites = transport.sent.filter(r => r[0] === 0x02 && r[1] === 0x05 && r[2] === 2).length
+  await d.setOptions({ pollingRateHz: 8000 })
+  assert.equal(transport.sent.filter(r => r[0] === 0x02 && r[1] === 0x05 && r[2] === 2).length, rateWrites)
   await assert.rejects(d.setOptions({ pollingRateHz: 2000 }), /not offered/)
   // the board leaves USB to apply a rate, before or instead of answering:
   // not an error (the workspace waits for it to come back)
@@ -694,6 +698,13 @@ test('system layout, sleep, anti-shake and gamepad mode, only where the board ha
   await d.setOptions({ osLayout: 'mac', sleepMinutes: 300, antiShake: true, gamepadMode: 'xbox' })
   assert.deepEqual([state.os, state.sleep, state.shake, state.pad], [1, 300, 1, 1])
   await assert.rejects(d.setOptions({ sleepMinutes: -1 }), /0 or more/)
+  // Xbox to generic goes through Keyboard (the SDK's order); the same mode again writes nothing
+  await assert.rejects(d.setOptions({ gamepadMode: 'generic' }), /Keyboard first/)
+  const writes = transport.sent.filter(r => r[0] === 0x10 && r[1] === 0x02).length
+  await d.setOptions({ gamepadMode: 'xbox' })
+  assert.equal(transport.sent.filter(r => r[0] === 0x10 && r[1] === 0x02).length, writes)
+  await d.setOptions({ gamepadMode: 'off' })
+  assert.equal(state.pad, 0)
 })
 
 test('profile names: read, written, cut to 32 bytes on a character', async () => {

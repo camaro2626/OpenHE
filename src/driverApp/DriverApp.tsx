@@ -111,8 +111,14 @@ export function DriverApp({
     setDisplayStepMm(driver.capabilities.travelStepMm);
     return id;
   }, [driver]);
-  const perf = useOpenAulaPerformance(model, actuation, caps.travelStepMm, caps.travelMm);
-  const sw = useSwitchSetup(driver, model);
+  const perf = useOpenAulaPerformance(
+    model,
+    actuation,
+    caps.travelStepMm,
+    caps.travelMm,
+    caps.releaseIsDepth ?? false
+  );
+  const sw = useSwitchSetup(driver, model, profile);
   const hall = useDriverHall(driver, i => actuation.draft?.[i]?.actuationMm);
 
   // Browser tab: the connected keyboard's name
@@ -296,7 +302,8 @@ export function DriverApp({
           />
         );
       case 'lighting':
-        return <LightingPage driver={driver} model={model} />;
+        // read again per profile: boards may keep lighting per profile
+        return <LightingPage key={profile} driver={driver} model={model} />;
       case 'gamepad':
         return <GamepadPage {...props} model={model} />;
       default:

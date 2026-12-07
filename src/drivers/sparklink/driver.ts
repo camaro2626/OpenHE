@@ -231,6 +231,7 @@ export class SparklinkDriver implements KeyboardDriver {
       gamepad: false,
       pollingRates: rateCodes.map(c => REPORT_RATES_HZ[c]).filter(Boolean),
       releasePoint: true,
+      releaseIsDepth: true,
       topDeadzone: true,
       bottomDeadzone: true,
       writable: { keymap: true, actuation: true, advancedKeys: true },
@@ -1269,15 +1270,25 @@ export class SparklinkDriver implements KeyboardDriver {
     if (options.antiShake !== undefined) await this.ask(antiShakeWrite(options.antiShake));
     if (options.gamepadMode !== undefined) {
       const mode = ({ off: 0, xbox: 1, generic: 2 } as const)[options.gamepadMode];
+      // the SDK switches one controller kind to the other through keyboard
+      // mode (off, reconnect, then on); never straight across
+      const now = (await this.ask(gamepadRead()))[3];
+      if (mode !== 0 && now !== 0 && now !== mode)
+        throw new DriverError(
+          'Switch the keyboard back to Keyboard first; it reconnects, then pick the other controller.'
+        );
       // the board re-enumerates as a keyboard or a controller
-      await this.ask(gamepadWrite(mode)).catch(err => {
-        if (!droppedOff(err)) throw err;
-      });
+      if (now !== mode)
+        await this.ask(gamepadWrite(mode)).catch(err => {
+          if (!droppedOff(err)) throw err;
+        });
     }
     if (options.pollingRateHz === undefined) return;
     const code = REPORT_RATES_HZ.indexOf(options.pollingRateHz as (typeof REPORT_RATES_HZ)[number]);
     if (code < 0 || !this.rateCodes.includes(code))
       throw new DriverError(`${options.pollingRateHz} Hz is not offered by this keyboard.`);
+    // the same rate again would only make the board drop off USB for nothing
+    if ((await this.ask(rateRead()))[3] === code) return;
     try {
       await this.ask(rateWrite(code));
     } catch (err) {

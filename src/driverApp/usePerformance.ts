@@ -27,7 +27,9 @@ export function useOpenAulaPerformance(
   /** The board's smallest step: labels show it when finer than 0.005 mm. */
   stepMm = 0.005,
   /** Full travel, for the limits between settings (actuationLimits). */
-  travelMm = 4
+  travelMm = 4,
+  /** The release point is a depth (`capabilities.releaseIsDepth`). */
+  releaseIsDepth = false
 ) {
   const { draft, setDraft } = state;
   const keyIds = useMemo(() => heroLayout(model).keyIds, [model]);
@@ -83,11 +85,11 @@ export function useOpenAulaPerformance(
         const next = d.slice();
         for (const id of selectedKeys) {
           const i = indexOfKeyId(id);
-          if (next[i]) next[i] = constrainActuation(fn(next[i]), travelMm);
+          if (next[i]) next[i] = constrainActuation(fn(next[i]), travelMm, releaseIsDepth);
         }
         return next;
       }),
-    [selectedKeys, setDraft, travelMm]
+    [selectedKeys, setDraft, travelMm, releaseIsDepth]
   );
 
   const actuation = pick(selectedKeys, actuationByKey, 2);
@@ -202,7 +204,9 @@ export function useOpenAulaPerformance(
     ),
     setReleaseForSelection: (v: number) => update(a => ({ ...a, releaseMm: v })),
     /** The release point's deepest value: the shallowest actuation point selected. */
-    releaseMax: Math.min(...[...selectedKeys].map(id => actuationByKey[id] ?? Infinity), travelMm),
+    releaseMax: releaseIsDepth
+      ? Math.min(...[...selectedKeys].map(id => actuationByKey[id] ?? Infinity), travelMm)
+      : travelMm,
     keyIdOf
   };
 }

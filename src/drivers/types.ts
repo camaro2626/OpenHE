@@ -68,6 +68,11 @@ export type DriverCapabilities = {
   pollingRates: readonly number[];
   /** Separate release point when rapid trigger is off. */
   releasePoint: boolean;
+  /**
+   * The release point is a depth like the actuation point, so it is never set
+   * deeper than it (Sparklink: the SDK's normalRelease, default = press).
+   */
+  releaseIsDepth?: boolean;
   topDeadzone: boolean;
   bottomDeadzone: boolean;
   /** Writes the driver will send. Reads always work. */
