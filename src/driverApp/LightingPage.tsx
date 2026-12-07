@@ -297,7 +297,15 @@ export function LightingPage({
                         change({
                           mode: e.mode,
                           option: e.options ? Math.min(setting.option, e.options.length - 1) : 0,
-                          speed: Math.min(setting.speed, e.speedMax ?? 4)
+                          // an effect without speed leaves the speed as it was
+                          speed:
+                            e.speedMax === null
+                              ? setting.speed
+                              : Math.min(setting.speed, e.speedMax),
+                          // a still effect (Static) shows one colour: with the
+                          // rainbow slot boards cycle colours instead; Rainbow
+                          // can still be picked for it afterwards
+                          ...(e.color && e.speedMax === null ? { rainbow: false } : {})
                         })
                       }
                     >
