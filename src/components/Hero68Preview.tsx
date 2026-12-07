@@ -780,30 +780,60 @@ export default function Hero68Preview({
                                 )}
                               </span>
                             ) : showRapidOverlay && rapidPreview?.active ? (
+                              // same layout as the actuation values: the value
+                              // top left (the release one bottom left when split),
+                              // the key's name in the middle
                               <span
-                                className={`hero-key-rapid-overlay ${rapidPreview?.active ? 'is-active' : ''} ${rapidPreview?.secondary ? 'is-split' : ''}`}
+                                className={`hero-key-actuation-content hero-key-rapid-overlay is-active ${rapidPreview.secondary ? 'is-split' : ''}`}
                               >
-                                <span>{rapidPreview?.primary ?? '0.00'}</span>
-                                {rapidPreview.secondary && <span>{rapidPreview.secondary}</span>}
+                                <span className="hero-key-actuation-value">
+                                  {rapidPreview.secondary ? '↓' : ''}
+                                  {rapidPreview.primary ?? '0.00'}
+                                </span>
+                                {rapidPreview.secondary && (
+                                  <span className="hero-key-actuation-value is-bottom">
+                                    ↑{rapidPreview.secondary}
+                                  </span>
+                                )}
+                                {!advanced && (
+                                  <span className="hero-key-actuation-name">
+                                    {keyLabels?.[key.id] ?? key.label}
+                                  </span>
+                                )}
                               </span>
                             ) : showDeadzoneOverlay && deadzonePreview?.active ? (
-                              <span
-                                className={`hero-key-deadzone-overlay ${deadzonePreview?.active ? 'is-active' : ''}`}
-                              >
-                                <span>↑{deadzonePreview?.top ?? '0.00'}</span>
-                                <span>↓{deadzonePreview?.bottom ?? '0.00'}</span>
+                              // the top dead zone at the top, the bottom one at the bottom
+                              <span className="hero-key-actuation-content hero-key-deadzone-overlay is-active">
+                                <span className="hero-key-actuation-value">
+                                  ↑{deadzonePreview.top ?? '0.00'}
+                                </span>
+                                <span className="hero-key-actuation-value is-bottom">
+                                  ↓{deadzonePreview.bottom ?? '0.00'}
+                                </span>
+                                {!advanced && (
+                                  <span className="hero-key-actuation-name">
+                                    {keyLabels?.[key.id] ?? key.label}
+                                  </span>
+                                )}
                               </span>
                             ) : showStreamOverlay && showStreamState ? (
                               <span
                                 className={`hero-key-stream-overlay ${streamPreview?.pressed ? 'is-pressed' : ''}`}
                               >
                                 <span className="hero-key-stream-fill" aria-hidden="true" />
-                                <span className="hero-key-stream-value">
-                                  {streamPreview
-                                    ? formatMillimeters(streamPreview.distanceMm)
-                                    : '—'}
+                                {/* same layout as the actuation values, over the travel fill */}
+                                <span className="hero-key-actuation-content">
+                                  <span className="hero-key-actuation-value">
+                                    {streamPreview
+                                      ? formatMillimeters(streamPreview.distanceMm)
+                                      : '—'}
+                                  </span>
+                                  {!advanced && (
+                                    <span className="hero-key-actuation-name">
+                                      {keyLabels?.[key.id] ?? key.label}
+                                    </span>
+                                  )}
                                 </span>
-                                <small>mm</small>
                               </span>
                             ) : (
                               <>

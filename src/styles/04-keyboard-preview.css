@@ -209,25 +209,13 @@
   overflow: hidden;
   transform: none;
 }
-.hero-key-overlay-value,
-.hero-key-rapid-overlay,
-.hero-key-deadzone-overlay {
-  font-family: Arial, 'Segoe UI', sans-serif;
+.hero-key-overlay-value {
+  font-family: 'Nunito Sans', sans-serif;
   text-rendering: auto;
   font-synthesis: none;
   text-shadow: none;
   transform: none;
   opacity: 1;
-}
-.actuation-page .hero-key.is-actuation-overlay {
-  /* Dedicated Actuation page only. Quick Settings keeps the normal RGB face. */
-  border-color: rgb(57, 61, 65);
-  box-shadow: none;
-}
-.actuation-page .hero-key.is-actuation-overlay .hero-key-render {
-  background: rgb(61, 60, 115);
-  box-shadow: none;
-  filter: none;
 }
 .hero-key-overlay-value {
   display: inline-flex;
@@ -300,86 +288,17 @@
 .remap-page .hero-key-advanced-icon {
   opacity: 0.45;
 }
-.hero-key.has-advanced-binding .hero-key-rapid-overlay,
-.hero-key.has-advanced-binding .hero-key-deadzone-overlay {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-.hero-key.has-advanced-binding .hero-key-rapid-overlay span,
-.hero-key.has-advanced-binding .hero-key-deadzone-overlay span {
-  position: absolute;
-  left: 0.26em;
-  top: 0.17em;
-  font-size: 0.68em;
-  line-height: 1.05;
-}
-.hero-key.has-advanced-binding .hero-key-rapid-overlay.is-split span:last-child,
-.hero-key.has-advanced-binding .hero-key-deadzone-overlay span:last-child {
-  top: auto;
-  bottom: 0.17em;
-}
-.hero-key.has-advanced-binding .hero-key-stream-value {
-  position: absolute;
-  top: 0.17em;
-  left: 0.26em;
-  font-size: 0.68em;
-}
-.hero-key.has-advanced-binding .hero-key-stream-overlay small {
-  position: absolute;
-  bottom: 0.17em;
-  left: 0.26em;
-  font-size: 0.55em;
-}
 .hero-key-actuation-content .hero-key-indicator {
   right: 0.28em;
   bottom: 0.25em;
 }
-.hero-key-rapid-overlay,
-.hero-key-deadzone-overlay {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  line-height: 1;
-  gap: 2px;
-  color: #fff;
-  opacity: 1;
-}
-.hero-key-rapid-overlay.is-active,
-.hero-key-deadzone-overlay.is-active {
-  color: #fff;
-  opacity: 1;
-}
-.hero-key-rapid-overlay span:first-child,
-.hero-key-rapid-overlay span:last-child {
-  font-size: 0.92em;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #fff;
-  opacity: 1;
-}
-.hero-key-rapid-overlay.is-split span:first-child,
-.hero-key-rapid-overlay.is-split span:last-child {
-  font-size: 0.893em;
-  font-weight: 500;
-  color: #fff;
-  opacity: 1;
-}
-.hero-key-deadzone-overlay span {
-  font-size: 0.893em;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0;
-  color: #fff;
-  opacity: 1;
+/* A second value (split Rapid Trigger release, bottom dead zone) sits bottom left. */
+.hero-key-actuation-value.is-bottom {
+  top: auto;
+  bottom: 0.17em;
 }
 
 .hero-key-overlay-value,
-.hero-key-rapid-overlay span,
-.hero-key-deadzone-overlay span,
 .hero-key-actuation-value,
 .hero-key-actuation-name {
   text-rendering: auto;
@@ -401,10 +320,6 @@
 }
 .hero-key.is-selected .hero-key-render {
   filter: brightness(1.03);
-}
-.actuation-page .hero-key.is-selected.is-actuation-overlay {
-  border-color: rgba(172, 184, 255, 0.96);
-  box-shadow: none;
 }
 
 .hero-key.is-feature-disabled .hero-key-render {
@@ -925,27 +840,12 @@
   border-color: rgba(255, 212, 92, 0.96);
   box-shadow: none;
 }
-.actuation-page .hero-key.is-selected.is-actuation-overlay:focus-visible {
-  border-color: rgba(172, 184, 255, 0.96);
-  box-shadow: none;
-}
 .advanced-keys-page .hero-key:focus-visible {
   outline: none;
   box-shadow: none;
 }
 .advanced-keys-page .hero-key:not(.is-selected):focus-visible {
   border-color: #ffd65a;
-}
-.hero-key.has-advanced-binding.has-split-rapid .hero-key-rapid-overlay {
-  position: static;
-  display: flex;
-  inset: auto;
-}
-.hero-key.has-advanced-binding.has-split-rapid .hero-key-rapid-overlay span {
-  position: static;
-  font-size: 0.893em;
-  line-height: 1;
-  inset: auto;
 }
 
 /* Keep remap keys readable without shrinking the whole keyboard. */

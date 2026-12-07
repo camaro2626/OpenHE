@@ -24,10 +24,6 @@
     0 10px 22px rgba(0, 0, 0, 0.22);
 }
 
-.actuation-page .hero-key.is-actuation-overlay .hero-key-render {
-  background: rgb(61, 60, 115);
-}
-
 .actuation-page .hero-key.is-actuation-overlay:hover .hero-key-render {
   filter: brightness(1.06);
 }

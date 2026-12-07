@@ -5,8 +5,8 @@
 .hero-key-stream-overlay {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: block;
+  font-family: 'Nunito Sans', sans-serif;
   overflow: hidden;
   border-radius: calc(var(--woot-inner-radius) - 1px);
   line-height: 1;
@@ -28,14 +28,8 @@
   transition: none;
 }
 
-.hero-key-stream-value {
-  position: relative;
+.hero-key-stream-overlay .hero-key-actuation-content {
   z-index: 2;
-  margin-top: -0.05em;
-  font-size: 0.88em;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.58);
 }
 
@@ -238,7 +232,7 @@
   background: rgba(255, 212, 92, 0.065);
 }
 
-.hero-key.has-stream-inferred-release .hero-key-stream-value {
+.hero-key.has-stream-inferred-release .hero-key-stream-overlay .hero-key-actuation-value {
   color: #aab1b5;
 }
 
