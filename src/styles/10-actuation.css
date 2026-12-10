@@ -6,14 +6,9 @@
 }
 
 .actuation-page .actuation-keyboard-stage {
-  height: 280px;
-  min-height: 280px;
-  padding: 8px 0;
-}
-
-.actuation-page .actuation-keyboard-stage:has(.is-hero84) {
-  height: 328px;
-  min-height: 328px;
+  /* the same keyboard area as the Rapid Trigger page */
+  min-height: clamp(226px, 28vh, 292px);
+  padding: 10px 0 4px;
 }
 
 .actuation-page .actuation-keyboard-stage.is-streaming .hero68-case {
@@ -32,11 +27,11 @@
   filter: brightness(0.96);
 }
 
-/* All editor edges follow the measured keyboard case width. */
+/* The same page width as Rapid Trigger and Quick Settings. */
 .actuation-page .actuation-selection-instruction,
 .actuation-page .actuation-heading-row,
 .actuation-page .actuation-woot-grid {
-  width: min(100%, max(680px, var(--actuation-preview-width, 790px)));
+  width: min(100%, 1120px);
   margin-inline: auto;
 }
 
@@ -115,7 +110,7 @@
 
 .actuation-page .actuation-title-wrap h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 800;
   letter-spacing: -0.025em;
 }
@@ -144,7 +139,7 @@
 
 .actuation-page .actuation-woot-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: clamp(10px, 1.1vw, 14px);
   align-items: stretch;
 }
 
@@ -155,18 +150,19 @@
 }
 
 .actuation-page .actuation-woot-card {
+  /* the same card as Rapid Trigger's */
   grid-column: auto;
   min-width: 0;
-  min-height: 350px;
-  padding: 22px;
-  background: #202224;
-  border: 1px solid rgba(255, 255, 255, 0.045);
-  border-radius: 10px;
+  min-height: 336px;
+  padding: 20px 20px 18px;
+  background: rgb(31, 32, 34);
+  border-color: rgba(255, 255, 255, 0.045);
   box-shadow: none;
 }
 
 .actuation-page .actuation-woot-card:hover {
-  background: #202224;
+  border-color: rgba(255, 255, 255, 0.065);
+  background: rgb(31, 32, 34);
 }
 
 .actuation-page .actuation-woot-card.is-unavailable {
@@ -238,7 +234,8 @@
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
-  color: #e0e4e7;
+  letter-spacing: -0.017em;
+  color: #eef1f2;
 }
 
 .actuation-woot-copy {
@@ -251,11 +248,11 @@
 .actuation-page .actuation-editor-woot-head p,
 .actuation-page .actuation-woot-copy {
   max-width: none;
-  margin: 14px 0 0;
+  margin: 11px 0 0;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
-  color: #9ca5ab;
+  color: #929ba1;
 }
 
 .actuation-always-on,

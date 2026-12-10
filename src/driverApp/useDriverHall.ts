@@ -24,6 +24,8 @@ const IDLE: HallStreamState = {
 
 /** Poll interval for boards that answer travel snapshots (OpenHE firmware). */
 const POLL_MS = 16;
+/** Readings in a row that may fail before the stream stops with an error. */
+const MAX_MISSES = 5;
 
 export function useDriverHall(
   driver: KeyboardDriver,
@@ -36,7 +38,16 @@ export function useDriverHall(
   actuationRef.current = actuationOf;
   const frames = useRef<number[]>([]);
 
-  const ingest = useCallback((batch: TravelSample[]) => {
+  /**
+   * Each start opens a session; stopping (or starting again) closes it. A
+   * reading or error from a closed session is dropped, so a reply that was
+   * already on its way when Stop was pressed cannot flip the stream back on.
+   */
+  const session = useRef(0);
+  const busy = useRef(false);
+
+  const ingest = useCallback((id: number, batch: TravelSample[]) => {
+    if (id !== session.current) return;
     const now = performance.now();
     frames.current.push(now);
     while (frames.current.length > 1 && now - frames.current[0] > 1000) frames.current.shift();
@@ -74,61 +85,86 @@ export function useDriverHall(
     });
   }, []);
 
+  const fail = useCallback((id: number, err: unknown) => {
+    if (id !== session.current) return;
+    session.current++;
+    run.current = null;
+    frames.current = [];
+    setState({ ...IDLE, error: err instanceof Error ? err.message : String(err) });
+  }, []);
+
   const stop = useCallback(async () => {
+    session.current++;
     const r = run.current;
     run.current = null;
-    await r?.stop();
     frames.current = [];
     setState(IDLE);
+    await r?.stop().catch(() => undefined);
   }, []);
 
   const start = useCallback(async () => {
     if (run.current) return;
+    const id = ++session.current;
     setState({ ...IDLE, starting: true });
     try {
       if (driver.readTravel) {
-        let live = true;
+        run.current = { stop: async () => undefined };
         const loop = async () => {
-          while (live) {
+          // a slow or missed reply now and then is not the end of the stream
+          let misses = 0;
+          while (id === session.current) {
             const t0 = performance.now();
-            ingest(await driver.readTravel!());
+            try {
+              const batch = await driver.readTravel!();
+              misses = 0;
+              ingest(id, batch);
+            } catch (err) {
+              if (++misses >= MAX_MISSES) throw err;
+            }
             const wait = POLL_MS - (performance.now() - t0);
             if (wait > 0) await new Promise(r => setTimeout(r, wait));
           }
         };
-        run.current = {
-          stop: async () => {
-            live = false;
-          }
-        };
-        void loop().catch(err => {
-          run.current = null;
-          setState({ ...IDLE, error: err instanceof Error ? err.message : String(err) });
-        });
+        void loop().catch(err => fail(id, err));
       } else if (driver.subscribeTravel) {
-        const unsubscribe = await driver.subscribeTravel(ingest);
+        run.current = { stop: async () => undefined };
+        const unsubscribe = await driver.subscribeTravel(batch => ingest(id, batch));
+        if (id !== session.current) {
+          // stopped while it was starting
+          await unsubscribe().catch(() => undefined);
+          return;
+        }
         run.current = { stop: unsubscribe };
         setState(prev => ({ ...prev, starting: false, active: true }));
       } else {
+        session.current++;
+        run.current = null;
         setState({ ...IDLE, error: 'This keyboard does not report live travel.' });
       }
     } catch (err) {
-      run.current = null;
-      setState({ ...IDLE, error: err instanceof Error ? err.message : String(err) });
+      fail(id, err);
     }
-  }, [driver, ingest]);
+  }, [driver, ingest, fail]);
 
   useEffect(
     () => () => {
-      void run.current?.stop();
+      session.current++;
+      void run.current?.stop().catch(() => undefined);
       run.current = null;
     },
     []
   );
 
+  // one click at a time: a second click while starting or stopping waits for it
   const toggle = useCallback(async () => {
-    if (run.current) await stop();
-    else await start();
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      if (run.current) await stop();
+      else await start();
+    } finally {
+      busy.current = false;
+    }
   }, [start, stop]);
 
   return { state, start, stop, toggle };
