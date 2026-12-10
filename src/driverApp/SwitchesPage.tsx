@@ -117,6 +117,8 @@ export function SwitchesPage({
         profileBusy={busy}
         saveState={justSaved && !sw.dirty ? 'sent' : 'idle'}
         onSave={() => void save()}
+        // the top bar's Save to keyboard saves the switches
+        showSave={false}
       >
         {justSaved && !sw.dirty && driver.switchChangeNeedsCalibration && (
           <div className="drv-notice drv-switch-cal-note">

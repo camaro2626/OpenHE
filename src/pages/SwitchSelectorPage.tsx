@@ -29,6 +29,8 @@ export type SwitchSelectorPageProps = {
   profileBusy: boolean;
   saveState: 'idle' | 'sent';
   onSave: () => void;
+  /** Its own Save button (off where the app's top bar saves). */
+  showSave?: boolean;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -57,6 +59,7 @@ export function SwitchSelectorPage({
   profileBusy,
   saveState,
   onSave,
+  showSave = true,
   canUndo = false,
   canRedo = false,
   onUndo,
@@ -113,9 +116,11 @@ export function SwitchSelectorPage({
             enableShortcuts
           />
         )}
-        <button className="apply-button" onClick={onSave} disabled={!canSave || profileBusy}>
-          {saveState === 'sent' ? tr('Saved') : tr('Save')}
-        </button>
+        {showSave && (
+          <button className="apply-button" onClick={onSave} disabled={!canSave || profileBusy}>
+            {saveState === 'sent' ? tr('Saved') : tr('Save')}
+          </button>
+        )}
       </div>
 
       <section className="switch-selector-stage">

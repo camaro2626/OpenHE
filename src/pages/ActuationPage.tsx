@@ -12,7 +12,6 @@ import type { SwitchOption } from '../app/switchAssets';
 import { SwitchSimPreview } from '../app/components/SwitchSimPreview';
 import { Toggle } from '../app/components/Toggle';
 import { VerticalRangeControl } from '../app/components/VerticalRangeControl';
-import { RangeControl } from '../app/components/RangeControl';
 export interface ActuationPageProps {
   model: HeroDeviceModelId;
   /** Slider limits; OpenAula's defaults for the model when absent. */
@@ -215,6 +214,8 @@ function ActuationPage({
               </div>
             </div>
 
+            {/* actuation box, Shallow/Deep, actuation slider; then the release
+                slider and box on the same scale (the switch follows actuation) */}
             <div className="actuation-distance-control source-actuation-slider actuation-page-slider">
               <VerticalRangeControl
                 value={actuation}
@@ -224,56 +225,65 @@ function ActuationPage({
                 dragStep={0.05}
                 suffix="mm"
                 direction="top"
+                readout="left"
+                caption={releasePoint ? tr('Actuation') : undefined}
                 disabled={!hasSelection}
                 mixed={actuationMixed}
                 mixedPlaceholder="MIXED"
                 onChange={setActuationForSelection}
+                aside={
+                  <div className="actuation-distance-labels">
+                    <span>
+                      <b>{lim.actuationMin.toFixed(2)} mm</b>
+                      <small>{tr('Shallow')}</small>
+                    </span>
+                    <span>
+                      <b>{lim.actuationMax.toFixed(2)} mm</b>
+                      <small>{tr('Deep')}</small>
+                    </span>
+                  </div>
+                }
               />
-              <div className="actuation-distance-labels">
-                <span>
-                  <b>{lim.actuationMin.toFixed(2)} mm</b>
-                  <small>{tr('Shallow')}</small>
-                </span>
-                <span>
-                  <b>{lim.actuationMax.toFixed(2)} mm</b>
-                  <small>{tr('Deep')}</small>
-                </span>
-              </div>
-            </div>
-          </div>
-          {releasePoint && (
-            <div
-              className={`rapid-sensitivity-control actuation-release-control ${releasePoint.rapidTriggerOn ? 'is-unavailable' : ''}`}
-            >
-              <div className="rapid-control-label">
-                {tr('RELEASE POINT')}{' '}
-                <FeatureHelp
-                  title="Release point"
-                  paragraphs={[
-                    'With Rapid Trigger off, the key lets go when it rises above this depth.',
-                    'Set it just above the actuation point for a quick release, or higher to avoid chatter. Rapid Trigger keys ignore it.'
-                  ]}
-                />
-              </div>
-              <RangeControl
-                value={releasePoint.value}
-                min={releasePoint.min}
-                max={releasePoint.max}
-                step={releasePoint.step}
-                dragStep={0.05}
-                suffix="mm"
-                mixed={releasePoint.mixed}
-                disabled={!hasSelection || releasePoint.rapidTriggerOn}
-                onChange={releasePoint.onChange}
-              />
-              {hasSelection && releasePoint.rapidTriggerOn && (
-                <p className="actuation-release-note">
-                  {tr(
-                    'Rapid Trigger is on for these keys, so they release with Rapid Trigger instead.'
-                  )}
-                </p>
+              {releasePoint && (
+                <div
+                  className={`actuation-release-slider ${releasePoint.rapidTriggerOn ? 'is-unavailable' : ''}`}
+                >
+                  <VerticalRangeControl
+                    value={releasePoint.value}
+                    min={lim.actuationMin}
+                    max={lim.actuationMax}
+                    limit={releasePoint.max}
+                    step={releasePoint.step}
+                    dragStep={0.05}
+                    suffix="mm"
+                    direction="top"
+                    caption={
+                      <>
+                        {tr('Release')}{' '}
+                        <FeatureHelp
+                          title="Release point"
+                          paragraphs={[
+                            'With Rapid Trigger off, the key lets go when it rises above this depth.',
+                            'Set it at the actuation point for a quick release, or shallower to avoid chatter. It cannot go deeper than the actuation point. Rapid Trigger keys ignore it.'
+                          ]}
+                        />
+                      </>
+                    }
+                    disabled={!hasSelection || releasePoint.rapidTriggerOn}
+                    mixed={releasePoint.mixed}
+                    mixedPlaceholder="MIXED"
+                    onChange={releasePoint.onChange}
+                  />
+                </div>
               )}
             </div>
+          </div>
+          {releasePoint && hasSelection && releasePoint.rapidTriggerOn && (
+            <p className="actuation-release-note">
+              {tr(
+                'Rapid Trigger is on for these keys, so they release with Rapid Trigger instead.'
+              )}
+            </p>
           )}
         </article>
 

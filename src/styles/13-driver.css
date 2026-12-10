@@ -993,12 +993,10 @@
   background: none;
   margin-bottom: 12px;
 }
-.actuation-release-control.is-unavailable .rapid-control-label {
-  opacity: 0.5;
-}
 .actuation-release-note {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   font-size: 12px;
+  text-align: center;
   color: #8a9298;
 }
 
@@ -1038,6 +1036,11 @@
   gap: 12px;
   width: 100%;
 }
+/* buttons keep their own width, like everywhere else */
+.drv-guided-cal > .secondary-button,
+.drv-guided-cal > .apply-button {
+  align-self: flex-start;
+}
 .drv-guided-cal-status {
   display: flex;
   flex-direction: column;
@@ -1069,7 +1072,6 @@
 }
 .drv-light-preview .drv-stage {
   width: 100%;
-  max-width: 760px;
   margin: 0 auto;
 }
 .drv-light-preview-note {

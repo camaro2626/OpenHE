@@ -124,3 +124,11 @@ export function registerDriverBoard(driver: KeyboardDriver): HeroDeviceModelId {
   registerBoard(boardDescriptorFor(driver));
   return DRIVER_MODEL_ID;
 }
+
+/** A layer's name as each board family calls it (Key Remap, Advanced Keys). */
+export function layerName(driverId: string, i: number): string {
+  if (i === 0) return 'Base layer';
+  if (driverId === 'rongyuan') return `Layer ${i} (Fn)`;
+  if (driverId === 'sparklink') return `Fn${i} layer`;
+  return `Layer ${i}`;
+}

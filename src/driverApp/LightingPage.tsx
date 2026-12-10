@@ -201,16 +201,19 @@ export function LightingPage({
 
   return (
     <div className="page settings-page rgb-settings-page page-enter drv-lighting">
-      <header className="rgb-page-heading">
-        <h1>Lighting</h1>
-        <span className="drv-muted">
-          {writing
-            ? 'Writing to the keyboard…'
-            : shown === 'live'
-              ? 'Live effects play from this page.'
-              : 'Changes are written to the keyboard as you go.'}
-        </span>
-      </header>
+      {/* the same page heading as Macros and the Settings pages */}
+      <div className="settings-hero general-settings-hero">
+        <div>
+          <h1>Lighting</h1>
+          <p>
+            {writing
+              ? 'Writing to the keyboard…'
+              : shown === 'live'
+                ? 'Live effects play from this page.'
+                : 'Changes are written to the keyboard as you go.'}
+          </p>
+        </div>
+      </div>
       {error && <div className="drv-notice is-error">{error}</div>}
 
       <section className="settings-card drv-light-preview">

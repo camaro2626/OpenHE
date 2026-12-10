@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
+import type { ReactNode } from 'react';
 import { formatMillimeters, snapToStep } from '../helpers';
 import { useSliderPointerDrag } from './useSliderPointerDrag';
 
@@ -14,6 +15,10 @@ function VerticalRangeControl({
   direction = 'bottom',
   mixed = false,
   mixedPlaceholder = 'Mixed',
+  readout = 'right',
+  caption,
+  aside,
+  limit,
   onChange
 }: {
   value: number;
@@ -26,10 +31,24 @@ function VerticalRangeControl({
   direction?: 'top' | 'bottom';
   mixed?: boolean;
   mixedPlaceholder?: string;
+  /** Which side the number box sits on. */
+  readout?: 'left' | 'right';
+  /** A small label above the number box. */
+  caption?: ReactNode;
+  /** Shown between the number box and the track (e.g. the scale's ends). */
+  aside?: ReactNode;
+  /**
+   * The deepest value allowed, when it is short of `max`: the track keeps
+   * the full min..max scale (so it lines up with another slider), the value
+   * stops here, and a tick marks it.
+   */
+  limit?: number;
   onChange: (value: number) => void;
 }) {
   const effectiveStep = step;
-  const effectiveValue = snapToStep(value, min, max, effectiveStep);
+  const top = limit !== undefined ? Math.max(min, Math.min(max, limit)) : max;
+  const clampValue = (v: number) => snapToStep(Math.min(v, top), min, top, effectiveStep);
+  const effectiveValue = clampValue(value);
   const pct = ((effectiveValue - min) / (max - min)) * 100;
   const markerStyle = direction === 'bottom' ? { bottom: `${pct}%` } : { top: `${pct}%` };
   const fillStyle =
@@ -45,7 +64,8 @@ function VerticalRangeControl({
     setDraftValue(mixed ? '' : formatMillimeters(effectiveValue, 2, step));
   }, [effectiveValue, mixed, step]);
 
-  const commitSliderValue = (nextVal: number) => {
+  const commitSliderValue = (raw: number) => {
+    const nextVal = clampValue(raw);
     onChange(nextVal);
     setDraftValue(formatMillimeters(nextVal, 2, step));
   };
@@ -84,17 +104,15 @@ function VerticalRangeControl({
       setDraftValue(mixed ? '' : formatMillimeters(effectiveValue, 2, step));
       return;
     }
-    const committed = snapToStep(parsed, min, max, effectiveStep);
+    const committed = clampValue(parsed);
     onChange(committed);
     setDraftValue(formatMillimeters(committed, 2, step));
   };
 
   const isWideValue = draftValue.length >= 5;
 
-  return (
-    <div
-      className={`vertical-meter ${disabled ? 'is-disabled' : ''} ${mixed ? 'is-mixed' : ''} ${mixed && mixedPlaceholder !== '—' ? 'has-mixed-label' : ''} ${direction === 'top' ? 'is-top-oriented' : ''} ${isWideValue ? 'has-wide-value' : ''}`}
-    >
+  const trackEl = (
+    <>
       <span className="vertical-range-shell">
         <input
           className="vertical-range-input"
@@ -108,57 +126,92 @@ function VerticalRangeControl({
           style={{ touchAction: 'none' }}
           {...pointerHandlers}
           onChange={e => {
-            const nextVal = snapToStep(Number(e.target.value), min, max, effectiveStep);
-            commitSliderValue(nextVal);
+            commitSliderValue(Number(e.target.value));
           }}
         />
         <span ref={meterTrackRef} className="meter-track" aria-hidden="true">
           <span className="meter-fill" style={fillStyle as React.CSSProperties} />
           <span className="meter-marker" style={markerStyle as React.CSSProperties} />
+          {limit !== undefined && top < max && (
+            <span
+              className="meter-limit"
+              style={
+                (direction === 'bottom'
+                  ? { bottom: `${((top - min) / (max - min)) * 100}%` }
+                  : { top: `${((top - min) / (max - min)) * 100}%` }) as React.CSSProperties
+              }
+            />
+          )}
         </span>
       </span>
-      <div className="meter-readout compact-meter-readout">
-        <label
-          className={`meter-value meter-value-input compact-meter-value ${isWideValue ? 'is-wide' : ''}`}
-        >
-          {mixed && !draftValue && <span className="mixed-value-label">{mixedPlaceholder}</span>}
-          <input
-            type="text"
-            inputMode="decimal"
-            value={draftValue}
-            disabled={disabled}
-            aria-label="Vertical value input"
-            onFocus={e => e.currentTarget.select()}
-            onChange={e => setDraftValue(e.target.value)}
-            onBlur={commitNumberInput}
-            onKeyDown={e => {
-              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                const delta = e.key === 'ArrowUp' ? 1 : -1;
-                const parsed = Number(draftValue.trim().replace(',', '.'));
-                const baseValue = Number.isFinite(parsed) ? parsed : effectiveValue;
-                const nextValue = snapToStep(
-                  baseValue + delta * effectiveStep,
-                  min,
-                  max,
-                  effectiveStep
-                );
-                setDraftValue(formatMillimeters(nextValue, 2, step));
-                onChange(nextValue);
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                commitNumberInput();
-                e.currentTarget.blur();
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                setDraftValue(mixed ? '' : formatMillimeters(effectiveValue, 2, step));
-                e.currentTarget.blur();
-              }
-            }}
-          />
-        </label>
-        <b className="value-suffix">{suffix}</b>
+    </>
+  );
+  const readoutCore = (
+    <div className="meter-readout compact-meter-readout">
+      <label
+        className={`meter-value meter-value-input compact-meter-value ${isWideValue ? 'is-wide' : ''}`}
+      >
+        {mixed && !draftValue && <span className="mixed-value-label">{mixedPlaceholder}</span>}
+        <input
+          type="text"
+          inputMode="decimal"
+          value={draftValue}
+          disabled={disabled}
+          aria-label="Vertical value input"
+          onFocus={e => e.currentTarget.select()}
+          onChange={e => setDraftValue(e.target.value)}
+          onBlur={commitNumberInput}
+          onKeyDown={e => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              const delta = e.key === 'ArrowUp' ? 1 : -1;
+              const parsed = Number(draftValue.trim().replace(',', '.'));
+              const baseValue = Number.isFinite(parsed) ? parsed : effectiveValue;
+              const nextValue = clampValue(baseValue + delta * effectiveStep);
+              setDraftValue(formatMillimeters(nextValue, 2, step));
+              onChange(nextValue);
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              commitNumberInput();
+              e.currentTarget.blur();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setDraftValue(mixed ? '' : formatMillimeters(effectiveValue, 2, step));
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      </label>
+      <b className="value-suffix">{suffix}</b>
+    </div>
+  );
+  const readoutEl =
+    caption !== undefined ? (
+      <div className="meter-readout-wrap">
+        <span className="meter-caption">{caption}</span>
+        {readoutCore}
       </div>
+    ) : (
+      readoutCore
+    );
+
+  return (
+    <div
+      className={`vertical-meter ${readout === 'left' ? 'is-readout-left' : ''} ${disabled ? 'is-disabled' : ''} ${mixed ? 'is-mixed' : ''} ${mixed && mixedPlaceholder !== '—' ? 'has-mixed-label' : ''} ${direction === 'top' ? 'is-top-oriented' : ''} ${isWideValue ? 'has-wide-value' : ''}`}
+    >
+      {readout === 'left' ? (
+        <>
+          {readoutEl}
+          {aside}
+          {trackEl}
+        </>
+      ) : (
+        <>
+          {trackEl}
+          {aside}
+          {readoutEl}
+        </>
+      )}
     </div>
   );
 }

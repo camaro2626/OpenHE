@@ -17,7 +17,7 @@ import { macroAdvancedKey, macroToSteps, nameMacros } from './macroSteps';
 import Hero68Preview from '../components/Hero68Preview';
 import type { HeroDeviceModelId } from '../keyboard/devices';
 import type { AdvancedBinding } from '../protocol/hero68/advanced';
-import { indexOfKeyId, keyIdOf } from './boardModel';
+import { indexOfKeyId, keyIdOf, layerName } from './boardModel';
 import { KeycodePicker } from './KeycodePicker';
 import { keyLabel } from './RemapPage';
 import { SaveBar } from './SaveBar';
@@ -370,7 +370,7 @@ export function AdvancedKeysPage({
                 setEditing(null);
               }}
             >
-              {i === 0 ? 'Base layer' : `Layer ${i}`}
+              {layerName(driver.id, i)}
             </button>
           ))}
         </div>

@@ -4,7 +4,7 @@ import type { UiKeycode } from '../drivers/keycodes';
 import type { KeyboardDriver } from '../drivers/types';
 import Hero68Preview from '../components/Hero68Preview';
 import type { HeroDeviceModelId } from '../keyboard/devices';
-import { indexOfKeyId, keyIdOf } from './boardModel';
+import { indexOfKeyId, keyIdOf, layerName } from './boardModel';
 import { useKeycodeGroups } from './KeycodePicker';
 import { SaveBar } from './SaveBar';
 
@@ -60,13 +60,7 @@ export function RemapPage({
   const dirty = !!draft && !!saved && draft.some((v, i) => v !== saved[i]);
   const fnLayer = layer > 0;
   const layerNames = Array.from({ length: driver.capabilities.layers }, (_, i) =>
-    i === 0
-      ? 'Base layer'
-      : driver.id === 'rongyuan'
-        ? `Layer ${i} (Fn)`
-        : driver.id === 'sparklink'
-          ? `Fn${i} layer`
-          : `Layer ${i}`
+    layerName(driver.id, i)
   );
   const activeGroup = groups.find(g => g.id === category) ?? groups[0];
 

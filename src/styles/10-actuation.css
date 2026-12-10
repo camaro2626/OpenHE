@@ -587,7 +587,41 @@
   width: auto;
   padding: 0;
   justify-content: center;
+  /* the actuation slider and the release slider beside it */
+  gap: 22px;
+}
+
+/* A caption above a slider's number box (Actuation, Release). */
+.meter-readout-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
+}
+.vertical-meter.is-readout-left .meter-readout-wrap {
+  align-items: flex-end;
+}
+.meter-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8d959a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The deepest a slider may go when it is short of its scale (release ≤ actuation). */
+.meter-limit {
+  position: absolute;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 212, 92, 0.75);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .actuation-distance-labels {
@@ -619,7 +653,6 @@
 }
 
 .actuation-page .actuation-distance-labels {
-  order: -1;
   flex: 0 0 50px;
   width: 50px;
   height: 112px;
@@ -647,6 +680,11 @@
 
 .actuation-page .actuation-page-slider .vertical-meter.is-disabled {
   opacity: 1;
+}
+
+/* the release slider with Rapid Trigger on: it does not apply, so it greys out */
+.actuation-page .actuation-page-slider .actuation-release-slider.is-unavailable .vertical-meter {
+  opacity: 0.42;
 }
 
 .actuation-page .actuation-page-slider .vertical-range-shell,
