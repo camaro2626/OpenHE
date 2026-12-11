@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Toggle } from '../app/components/Toggle';
+import FeatureHelp from '../components/FeatureHelp';
 import type { HeroDeviceModelId } from '../keyboard/devices';
 import { GuidedCalibration } from './GuidedCalibration';
 import { CrosstalkTool } from './CrosstalkTool';
@@ -29,6 +30,7 @@ function Section({
   hint,
   first,
   toggle,
+  help,
   children
 }: {
   title: string;
@@ -36,6 +38,8 @@ function Section({
   hint?: string;
   first?: boolean;
   toggle?: boolean;
+  /** An info button beside the title. */
+  help?: string[];
   children?: React.ReactNode;
 }) {
   return (
@@ -43,7 +47,15 @@ function Section({
       className={`device-setting-section${first ? ' first' : ''}${toggle ? ' toggle-setting-section' : ''}`}
     >
       <div className="device-setting-copy">
-        <h2>{title}</h2>
+        <h2>
+          {title}
+          {help && (
+            <>
+              {' '}
+              <FeatureHelp title={title} paragraphs={help} />
+            </>
+          )}
+        </h2>
         {text && <p>{text}</p>}
         {hint && <p className="device-setting-hint">{hint}</p>}
       </div>
@@ -155,6 +167,31 @@ export function GeneralSettingsPage({
                   </button>
                 ))}
               </div>
+            </Section>
+          )}
+          {options?.keySync !== undefined && (
+            <Section
+              toggle
+              title="KeySync"
+              text="Times each scan to finish just before the computer asks for the next report, so every report carries the freshest key state."
+              hint={
+                options.highPollingRate === false
+                  ? 'Works with 8000 Hz polling over the cable; at 1000 Hz the keyboard scans freely.'
+                  : 'Works with 8000 Hz polling over the cable.'
+              }
+              help={[
+                'KeySync lines each matrix scan up with USB’s 8 kHz polls: a scan finishes a few microseconds before every second poll, instead of a press waiting up to 125 µs for the next one.',
+                'It only locks on with 8000 Hz polling over the cable; otherwise the keyboard scans freely, as with KeySync off.'
+              ]}
+            >
+              <Toggle
+                label="KeySync"
+                checked={options.keySync}
+                disabled={busy}
+                onChange={on =>
+                  setOpt({ keySync: on }, on ? 'Turning KeySync on' : 'Turning KeySync off', false)
+                }
+              />
             </Section>
           )}
           {options?.xinput !== undefined && (

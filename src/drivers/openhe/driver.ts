@@ -687,7 +687,9 @@ export class OpenHEDriver implements KeyboardDriver {
     const raw = rd16(await this.call(Cmd.GET_OPTIONS), 1);
     return {
       xinput: (raw & 1) !== 0,
-      ...(this.metadata.usbHighSpeed ? { highPollingRate: (raw & 4) !== 0 } : {})
+      ...(this.metadata.usbHighSpeed ? { highPollingRate: (raw & 4) !== 0 } : {}),
+      // stored inverted (frame_sync_disabled), so it is on unless turned off
+      ...(this.firmware.features & Feature.FRAME_SYNC ? { keySync: (raw & 8) === 0 } : {})
     };
   }
 
@@ -698,6 +700,8 @@ export class OpenHEDriver implements KeyboardDriver {
     if (options.highPollingRate !== undefined && this.metadata.usbHighSpeed) {
       raw = options.highPollingRate ? raw | 4 : raw & ~4;
     }
+    if (options.keySync !== undefined && this.firmware.features & Feature.FRAME_SYNC)
+      raw = options.keySync ? raw & ~8 : raw | 8;
     await this.call(Cmd.SET_OPTIONS, u16(raw & 0xffff));
   }
 

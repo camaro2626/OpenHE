@@ -86,7 +86,9 @@ export const Feature = {
   GUIDED_CALIBRATION: 32,
   XTALK: 64,
   KEY_LEDS: 128,
-  MUTE_INPUT: 256
+  MUTE_INPUT: 256,
+  /** options bit 3 (frame_sync_disabled, inverted) is honoured: KeySync. */
+  FRAME_SYNC: 512
 } as const;
 
 export const XTALK_CHUNK = 20;

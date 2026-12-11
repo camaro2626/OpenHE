@@ -280,6 +280,8 @@ export type DeviceOptions = {
   sleepMinutes?: number;
   /** Sparklink's anti-shake filter. */
   antiShake?: boolean;
+  /** KeySync: scans timed to finish just before each 8 kHz poll (OpenHE firmware). */
+  keySync?: boolean;
   /** The board as a keyboard or as a game controller (re-enumerates). */
   gamepadMode?: 'off' | 'xbox' | 'generic';
   /** Read-only: the controller kinds `gamepadMode` may take. */

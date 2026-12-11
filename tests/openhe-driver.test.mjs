@@ -89,7 +89,7 @@ function fakeOpenHE(md = metadata, opts = {}) {
         break
       }
       case 14: out.set(Buffer.from('GK68-TEST'), 1); break
-      case 16: if (opts.notOpenHE) return fail(); out.set([0x4f, 0x50, 0x48, 0x45, 1, 0, 0x08, 0x01, 400 & 0xff, 400 >> 8, 7 | 16 | (opts.guided ? 32 : 0) | (opts.xtalk ? 64 | 128 : 0), opts.mute ? 1 : 0, 0, 0], 1); break
+      case 16: if (opts.notOpenHE) return fail(); out.set([0x4f, 0x50, 0x48, 0x45, 1, 0, 0x08, 0x01, 400 & 0xff, 400 >> 8, 7 | 16 | (opts.guided ? 32 : 0) | (opts.xtalk ? 64 | 128 : 0), (opts.mute ? 1 : 0) | (opts.keySync ? 2 : 0), 0, 0], 1); break
       case 5: {
         const off = req[1]; if (off >= N) return fail()
         for (let i = 0; i < 15 && off + i < N; i++) {
@@ -531,4 +531,18 @@ test('input mute: only on firmware that has it, u16 ms capped at 60 s', async ()
   await d.muteInput(120000)
   await d.muteInput(0)
   assert.deepEqual(f.log.filter(l => l.startsWith('mute')), ['mute 10000', 'mute 60000', 'mute 0'])
+})
+
+test('KeySync: options bit 3 stored inverted, only on firmware that has frame sync', async () => {
+  const plain = await OpenHEDriver.connect(fakeOpenHE().transport, usb)
+  assert.equal((await plain.getOptions()).keySync, undefined)
+  const f = fakeOpenHE(metadata, { keySync: true })
+  const d = await OpenHEDriver.connect(f.transport, usb)
+  assert.equal((await d.getOptions()).keySync, true) // bit clear: on
+  await d.setOptions({ keySync: false })
+  assert.equal(f.options & 8, 8)
+  assert.equal((await d.getOptions()).keySync, false)
+  await d.setOptions({ keySync: true })
+  assert.equal(f.options & 8, 0)
+  assert.equal(f.options & 4, 4) // other bits kept
 })
