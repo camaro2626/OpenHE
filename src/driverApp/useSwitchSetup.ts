@@ -285,3 +285,17 @@ export function useSwitchSetup(
 }
 
 export type SwitchSetupState = ReturnType<typeof useSwitchSetup>;
+
+/**
+ * Each key's switch travel (driver index) as the board has it saved: a tuned
+ * switch's own travel, else the catalog's. Null where the board has no switch
+ * list, so the board's travel applies to every key.
+ */
+export function useSwitchTravel(sw: SwitchSetupState): Array<number | undefined> | null {
+  const { saved, catalog } = sw;
+  return useMemo(() => {
+    if (!saved || !catalog.length) return null;
+    const byId = new Map(catalog.map(c => [c.id, c.travelMm]));
+    return saved.keySwitch.map(id => saved.tuning[id]?.travelMm ?? byId.get(id));
+  }, [saved, catalog]);
+}

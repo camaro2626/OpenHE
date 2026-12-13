@@ -687,6 +687,22 @@ test('switch selector: Sparklink catalog ids, three fields per key, only on boar
   await assert.rejects(d.setSwitchSetup({ ...next, keySwitch: next.keySwitch.map(() => 'axis-1') }), /not in the catalog/)
 })
 
+test('a shorter switch pulls the key\'s depths back within its travel', async () => {
+  const { transport, cfg } = fakeBoard()
+  const d = await SparklinkDriver.connect(transport, usb)
+  assert.equal(d.capabilities.switchTravelClamp, true)
+  const k = cfg[0].perf.get('0:0')
+  Object.assign(k, { normalPress: 3900, normalRelease: 3800, rtFirstTouch: 3700, rtPress: 3600, rtRelease: 300, pressDead: 200, releaseDead: 3500 })
+  const setup = await d.getSwitchSetup()
+  // Magnetic Jade: 3.43 mm
+  await d.setSwitchSetup({ ...setup, keySwitch: setup.keySwitch.map((id, i) => (i === 0 ? 'axis-4112' : id)) })
+  const after = cfg[0].perf.get('0:0')
+  assert.deepEqual(
+    [after.normalPress, after.normalRelease, after.rtFirstTouch, after.rtPress, after.rtRelease, after.pressDead, after.releaseDead],
+    [3430, 3430, 3430, 3430, 300, 200, 3130]
+  )
+})
+
 test('per-key colours: a wide key also lights the unowned LEDs to its right', async () => {
   // the space bar (row 4, col 3, 6.25u) with the next key at col 8
   const { transport, state } = fakeBoard({ spaceGap: 4 })

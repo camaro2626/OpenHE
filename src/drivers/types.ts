@@ -73,6 +73,13 @@ export type DriverCapabilities = {
    * deeper than it (Sparklink: the SDK's normalRelease, default = press).
    */
   releaseIsDepth?: boolean;
+  /**
+   * Settings deeper than a key's switch travel are pulled back when its switch
+   * changes, because the board would keep them as they are (Sparklink). Where
+   * the firmware limits them itself (OpenHE), the stored values are kept so a
+   * longer switch gets them back.
+   */
+  switchTravelClamp?: boolean;
   topDeadzone: boolean;
   bottomDeadzone: boolean;
   /** Writes the driver will send. Reads always work. */

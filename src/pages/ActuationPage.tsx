@@ -12,7 +12,12 @@ import {
 } from '../app/components/ReleasePointSlider';
 import type { HeroDeviceModelId } from '../keyboard/devices';
 import type { AdvancedBinding } from '../protocol/hero68/advanced';
-import { hallKeyLabel, travelLimitsForModel, type TravelLimits } from '../app/helpers';
+import {
+  formatMillimeters,
+  hallKeyLabel,
+  travelLimitsForModel,
+  type TravelLimits
+} from '../app/helpers';
 import type { SwitchOption } from '../app/switchAssets';
 import { SwitchSimPreview } from '../app/components/SwitchSimPreview';
 import { Toggle } from '../app/components/Toggle';
@@ -236,11 +241,11 @@ function ActuationPage({
                 aside={
                   <div className="actuation-distance-labels">
                     <span>
-                      <b>{lim.actuationMin.toFixed(2)} mm</b>
+                      <b>{formatMillimeters(lim.actuationMin, 2, lim.step)} mm</b>
                       <small>{tr('Shallow')}</small>
                     </span>
                     <span>
-                      <b>{lim.actuationMax.toFixed(2)} mm</b>
+                      <b>{formatMillimeters(lim.actuationMax, 2, lim.step)} mm</b>
                       <small>{tr('Deep')}</small>
                     </span>
                   </div>
@@ -333,10 +338,10 @@ function ActuationPage({
               </span>
               <span>
                 {actuationHallFocusKeyId
-                  ? `AP ${actuationHallThresholdMm.toFixed(2)} mm`
+                  ? `AP ${formatMillimeters(actuationHallThresholdMm, 2, lim.step)} mm`
                   : actuationMixed
                     ? tr('Mixed AP values')
-                    : `AP ${actuation.toFixed(2)} mm`}
+                    : `AP ${formatMillimeters(actuation, 2, lim.step)} mm`}
               </span>
               <span>
                 {hallStream.active && hallStream.telemetryHz

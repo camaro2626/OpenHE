@@ -28,8 +28,9 @@ import { RapidTriggerMenuIcon } from '../app/components/RapidTriggerMenuIcon';
 import { SidebarItem } from '../app/components/SidebarItem';
 import { SwitchStemMenuIcon } from '../app/components/SwitchStemMenuIcon';
 import { SwitchesPage } from './SwitchesPage';
-import { useSwitchSetup } from './useSwitchSetup';
-import type { KeyboardDriver } from '../drivers/types';
+import { useSwitchSetup, useSwitchTravel } from './useSwitchSetup';
+import type { KeyActuation, KeyboardDriver } from '../drivers/types';
+import { clampToTravel } from './actuationLimits';
 import { AdvancedKeysPage } from './AdvancedKeysPage';
 import MacroPage from '../components/MacroPage';
 import { LightingPage } from './LightingPage';
@@ -111,14 +112,37 @@ export function DriverApp({
     setDisplayStepMm(driver.capabilities.travelStepMm);
     return id;
   }, [driver]);
+  const sw = useSwitchSetup(driver, model, profile);
+  const travelByIndex = useSwitchTravel(sw);
   const perf = useOpenAulaPerformance(
     model,
     actuation,
     caps.travelStepMm,
     caps.travelMm,
-    caps.releaseIsDepth ?? false
+    caps.releaseIsDepth ?? false,
+    travelByIndex,
+    caps.switchTravelClamp ?? false
   );
-  const sw = useSwitchSetup(driver, model, profile);
+  // A key given a shorter switch keeps its settings within the new travel
+  // where the board would not (Sparklink): the driver pulled them back when
+  // it wrote the switch, so the draft and what is saved follow.
+  const { saved: actSaved, setDraft: setActDraft, markSaved: markActSaved } = actuation;
+  useEffect(() => {
+    if (!caps.switchTravelClamp || !travelByIndex || !actSaved) return;
+    const clamp = (list: KeyActuation[]) => {
+      let changed = false;
+      const next = list.map((a, i) => {
+        const t = travelByIndex[i];
+        const c = t !== undefined ? clampToTravel(a, t) : a;
+        if (c !== a) changed = true;
+        return c;
+      });
+      return changed ? next : list;
+    };
+    const nextSaved = clamp(actSaved);
+    if (nextSaved !== actSaved) markActSaved(nextSaved);
+    setActDraft(d => (d ? clamp(d) : d));
+  }, [caps.switchTravelClamp, travelByIndex, actSaved, setActDraft, markActSaved]);
   const hall = useDriverHall(driver, i => actuation.draft?.[i]?.actuationMm);
 
   // Browser tab: the connected keyboard's name

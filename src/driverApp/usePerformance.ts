@@ -29,7 +29,11 @@ export function useOpenAulaPerformance(
   /** Full travel, for the limits between settings (actuationLimits). */
   travelMm = 4,
   /** The release point is a depth (`capabilities.releaseIsDepth`). */
-  releaseIsDepth = false
+  releaseIsDepth = false,
+  /** Each key's switch travel where the board knows it (driver index), else `travelMm`. */
+  travelByIndex: ReadonlyArray<number | undefined> | null = null,
+  /** Keep edits within the key's travel (`capabilities.switchTravelClamp`). */
+  clampTravel = false
 ) {
   const { draft, setDraft } = state;
   const keyIds = useMemo(() => heroLayout(model).keyIds, [model]);
@@ -90,6 +94,14 @@ export function useOpenAulaPerformance(
   );
 
   const hasSelection = selectedKeys.size > 0;
+  const travelOf = useCallback(
+    (i: number) => travelByIndex?.[i] ?? travelMm,
+    [travelByIndex, travelMm]
+  );
+  /** The selection's full travel: its shortest switch's, which the sliders stop at. */
+  const selectionTravelMm = hasSelection
+    ? Math.min(...[...selectedKeys].map(id => travelOf(indexOfKeyId(id))))
+    : travelMm;
   const update = useCallback(
     (fn: (a: KeyActuation) => KeyActuation) =>
       setDraft(d => {
@@ -97,11 +109,12 @@ export function useOpenAulaPerformance(
         const next = d.slice();
         for (const id of selectedKeys) {
           const i = indexOfKeyId(id);
-          if (next[i]) next[i] = constrainActuation(fn(next[i]), travelMm, releaseIsDepth);
+          if (next[i])
+            next[i] = constrainActuation(fn(next[i]), travelOf(i), releaseIsDepth, clampTravel);
         }
         return next;
       }),
-    [selectedKeys, setDraft, travelMm, releaseIsDepth]
+    [selectedKeys, setDraft, travelOf, releaseIsDepth, clampTravel]
   );
 
   const actuation = pick(selectedKeys, actuationByKey, 2);
@@ -218,8 +231,9 @@ export function useOpenAulaPerformance(
     setReleaseForSelection: (v: number) => update(a => ({ ...a, releaseMm: v })),
     /** The release point's deepest value: the shallowest actuation point selected. */
     releaseMax: releaseIsDepth
-      ? Math.min(...[...selectedKeys].map(id => actuationByKey[id] ?? Infinity), travelMm)
-      : travelMm,
+      ? Math.min(...[...selectedKeys].map(id => actuationByKey[id] ?? Infinity), selectionTravelMm)
+      : selectionTravelMm,
+    selectionTravelMm,
     keyIdOf
   };
 }

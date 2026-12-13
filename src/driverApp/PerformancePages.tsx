@@ -115,18 +115,26 @@ function ReadOnlyNotice({ driver }: { driver: KeyboardDriver }) {
   );
 }
 
-/** Slider limits from what the board reports, instead of OpenAula's 0.1..3.4 mm. */
-export function driverLimits(driver: KeyboardDriver): TravelLimits {
+/**
+ * Slider limits from what the board reports, instead of OpenAula's 0.1..3.4
+ * mm. With `travelMm` (the selected keys' shortest switch) the deepest points
+ * stop at that switch's travel.
+ */
+export function driverLimits(driver: KeyboardDriver, travelMm?: number): TravelLimits {
   const c = driver.capabilities;
   const step = c.travelStepMm > 0 ? c.travelStepMm : 0.01;
-  const round = (v: number) => Math.round(v / step) * step;
+  // on the step, never past the travel (floor, not round)
+  const floor = (v: number) => Math.round(Math.floor(v / step + 1e-6) * step * 1e6) / 1e6;
   const actuationMin = c.ranges?.actuation?.min ?? Math.max(0.1, step);
-  const actuationMax = c.ranges?.actuation?.max ?? round(c.travelMm);
+  const boardMax = c.ranges?.actuation?.max ?? floor(c.travelMm);
+  const actuationMax =
+    travelMm !== undefined ? Math.max(actuationMin, Math.min(boardMax, floor(travelMm))) : boardMax;
+  const rtBoardMax = c.ranges?.rapidTrigger?.max ?? boardMax;
   return {
     actuationMin,
     actuationMax,
     rtMin: c.ranges?.rapidTrigger?.min ?? step,
-    rtMax: c.ranges?.rapidTrigger?.max ?? actuationMax,
+    rtMax: Math.min(rtBoardMax, actuationMax),
     deadzoneMax: c.ranges?.deadzone?.max ?? 1,
     step
   };
@@ -145,7 +153,7 @@ function releasePointProps(perf: OpenAulaPerformance, driver: KeyboardDriver) {
     mixed: perf.releaseMixed,
     onChange: perf.setReleaseForSelection,
     min: driverLimits(driver).actuationMin,
-    max: Math.min(perf.releaseMax, c.ranges?.actuation?.max ?? c.travelMm),
+    max: Math.min(perf.releaseMax, driverLimits(driver, perf.selectionTravelMm).actuationMax),
     step: c.travelStepMm > 0 ? c.travelStepMm : 0.01,
     rapidTriggerOn: perf.rapidTrigger && !perf.rapidTriggerMixed
   };
@@ -154,7 +162,7 @@ function releasePointProps(perf: OpenAulaPerformance, driver: KeyboardDriver) {
 function perfPageProps(perf: OpenAulaPerformance, driver: KeyboardDriver) {
   return {
     model: perf.model,
-    limits: driverLimits(driver),
+    limits: driverLimits(driver, perf.selectionTravelMm),
     advancedBindings: [],
     selectedKeys: perf.selectedKeys,
     toggleKey: perf.toggleKey,
@@ -300,7 +308,7 @@ export function DriverActuationPage(props: Props & { hall: Hall; sw?: SwitchSetu
       <ReadOnlyNotice driver={driver} />
       <ActuationPage
         model={perf.model}
-        limits={driverLimits(driver)}
+        limits={driverLimits(driver, perf.selectionTravelMm)}
         actuationPreviewWidth={previewWidth}
         setActuationPreviewWidth={setPreviewWidth}
         advancedBindings={[]}

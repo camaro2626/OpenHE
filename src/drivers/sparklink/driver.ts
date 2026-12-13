@@ -204,16 +204,19 @@ export class SparklinkDriver implements KeyboardDriver {
     private readonly unlimitedSwitches = false
   ) {
     this.rateCodes = rateCodes;
+    const snap = (v: number) => Math.round(Math.round(v / stepMm) * stepMm * 1e6) / 1e6;
     this.capabilities = {
       profiles,
       layers: SL_LAYERS,
       travelMm,
       travelStepMm: stepMm,
       // the board's resolution is also the shallowest actuation and Rapid
-      // Trigger distance (dead zones start at 0)
+      // Trigger distance (dead zones start at 0). The deepest is each key's
+      // own switch travel (axisRangeMax) where the board takes any switch;
+      // else the travel read from the first key.
       ranges: {
-        actuation: { min: stepMm, max: Math.round(travelMm / stepMm) * stepMm },
-        rapidTrigger: { min: stepMm, max: Math.round(travelMm / stepMm) * stepMm }
+        actuation: { min: stepMm, max: unlimitedSwitches ? SL_MAX_TRAVEL_MM : snap(travelMm) },
+        rapidTrigger: { min: stepMm, max: unlimitedSwitches ? SL_MAX_TRAVEL_MM : snap(travelMm) }
       },
       actuation: true,
       rapidTrigger: true,
@@ -238,6 +241,7 @@ export class SparklinkDriver implements KeyboardDriver {
       pollingRates: rateCodes.map(c => REPORT_RATES_HZ[c]).filter(Boolean),
       releasePoint: true,
       releaseIsDepth: true,
+      switchTravelClamp: true,
       topDeadzone: true,
       bottomDeadzone: true,
       writable: { keymap: true, actuation: true, advancedKeys: true },
@@ -750,7 +754,9 @@ export class SparklinkDriver implements KeyboardDriver {
   /**
    * A switch is three fields of each key's performance record: its catalog
    * id, full travel and magnetic coefficient. Keys set to "unknown" keep
-   * what they have. The board clears a changed key's calibration.
+   * what they have. The board clears a changed key's calibration. A key
+   * given a shorter switch has its depths pulled back within its travel, as
+   * the board keeps them as they are (actuationLimits.clampToTravel).
    */
   async setSwitchSetup(setup: SwitchSetup): Promise<void> {
     if (!this.unlimitedSwitches) throw new DriverError('This board keeps its own switch list.');
@@ -764,7 +770,12 @@ export class SparklinkDriver implements KeyboardDriver {
       if (id === 'unset') return p;
       const sw = SWITCH_BY_ID.get(Number(id.replace(/^axis-/, '')));
       if (!sw) throw new DriverError(`Switch "${id}" is not in the catalog.`);
-      return { ...p, axisV2Id: sw.id, axisRangeMax: sw.travelUm, axisCoefficient: sw.coefficient };
+      return withinTravel({
+        ...p,
+        axisV2Id: sw.id,
+        axisRangeMax: sw.travelUm,
+        axisCoefficient: sw.coefficient
+      });
     });
     let wrote = false;
     for (let i = 0; i < next.length; i++) {
@@ -1642,6 +1653,28 @@ function fromActuation(p: SlPerformance, a: KeyActuation): SlPerformance {
     rtRelease: um(a.splitSensitivity ? a.rtReleaseMm : a.rtPressMm),
     pressDead: a.deadzoneEnabled ? um(a.topDeadzoneMm) : 0,
     releaseDead: a.deadzoneEnabled ? um(a.bottomDeadzoneMm) : 0
+  };
+}
+
+/** The longest switch travel a key accepts (axisRangeMax, 1000..6000 µm). */
+const SL_MAX_TRAVEL_MM = 6;
+
+/** Room the dead zones leave between them, µm (actuationLimits). */
+const DEADZONE_GAP_UM = 100;
+
+/** A key's depths kept within its switch's travel (`axisRangeMax`, µm). */
+function withinTravel(p: SlPerformance): SlPerformance {
+  const t = p.axisRangeMax;
+  if (!t) return p;
+  const cap = (v: number) => Math.min(v, t);
+  return {
+    ...p,
+    normalPress: cap(p.normalPress),
+    normalRelease: cap(p.normalRelease),
+    rtFirstTouch: cap(p.rtFirstTouch),
+    rtPress: cap(p.rtPress),
+    rtRelease: cap(p.rtRelease),
+    releaseDead: Math.min(p.releaseDead, Math.max(0, t - DEADZONE_GAP_UM - p.pressDead))
   };
 }
 
