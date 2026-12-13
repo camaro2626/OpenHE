@@ -5,6 +5,11 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Info } from 'lucide-react';
 import Hero68Preview from '../components/Hero68Preview';
 import FeatureHelp from '../components/FeatureHelp';
+import {
+  ReleasePointNote,
+  ReleasePointSlider,
+  type ReleasePointControl
+} from '../app/components/ReleasePointSlider';
 import type { HeroDeviceModelId } from '../keyboard/devices';
 import type { AdvancedBinding } from '../protocol/hero68/advanced';
 import { hallKeyLabel, travelLimitsForModel, type TravelLimits } from '../app/helpers';
@@ -59,16 +64,9 @@ export interface ActuationPageProps {
   topDeadzone?: number;
   bottomDeadzone?: number;
   /** Release point with Rapid Trigger off, where the board has one (RongYuan, Sparklink). */
-  releasePoint?: {
-    value: number;
-    mixed: boolean;
-    onChange: (value: number) => void;
-    min: number;
-    max: number;
-    step: number;
-    /** Every selected key uses Rapid Trigger, which ignores the release point. */
-    rapidTriggerOn?: boolean;
-  };
+  releasePoint?: ReleasePointControl;
+  /** Release points by key in use, for the preview. */
+  releaseByKey?: Record<string, number>;
 }
 function ActuationPage({
   model,
@@ -99,9 +97,12 @@ function ActuationPage({
   actuationHallTravelPercent,
   actuationHallThresholdPercent,
   actuationHallThresholdMm,
-  releasePoint
+  releasePoint,
+  releaseByKey
 }: ActuationPageProps) {
   const lim = limits ?? travelLimitsForModel(model);
+  // dragging snaps to 0.05 mm, except on boards finer than 0.01 mm
+  const dragStep = lim.step < 0.01 ? undefined : 0.05;
   const { tr } = useI18n();
   const [cardHovered, setCardHovered] = useState(false);
   const resolvedPreviewWidth =
@@ -128,6 +129,7 @@ function ActuationPage({
           onSelectKeys={onSelectKeys}
           overlayMode="actuation"
           actuationValues={actuationByKey}
+          releaseValues={releaseByKey}
           streamPreviewValues={hallStreamPreviewByKey}
           onWidthChange={setActuationPreviewWidth}
         />
@@ -222,7 +224,7 @@ function ActuationPage({
                 min={lim.actuationMin}
                 max={lim.actuationMax}
                 step={lim.step}
-                dragStep={0.05}
+                dragStep={dragStep}
                 suffix="mm"
                 direction="top"
                 readout="left"
@@ -245,46 +247,17 @@ function ActuationPage({
                 }
               />
               {releasePoint && (
-                <div
-                  className={`actuation-release-slider ${releasePoint.rapidTriggerOn ? 'is-unavailable' : ''}`}
-                >
-                  <VerticalRangeControl
-                    value={releasePoint.value}
-                    min={lim.actuationMin}
-                    max={lim.actuationMax}
-                    limit={releasePoint.max}
-                    step={releasePoint.step}
-                    dragStep={0.05}
-                    suffix="mm"
-                    direction="top"
-                    caption={
-                      <>
-                        {tr('Release')}{' '}
-                        <FeatureHelp
-                          title="Release point"
-                          paragraphs={[
-                            'With Rapid Trigger off, the key lets go when it rises above this depth.',
-                            'Set it at the actuation point for a quick release, or shallower to avoid chatter. It cannot go deeper than the actuation point. Rapid Trigger keys ignore it.'
-                          ]}
-                        />
-                      </>
-                    }
-                    disabled={!hasSelection || releasePoint.rapidTriggerOn}
-                    mixed={releasePoint.mixed}
-                    mixedPlaceholder="MIXED"
-                    onChange={releasePoint.onChange}
-                  />
-                </div>
+                <ReleasePointSlider
+                  releasePoint={releasePoint}
+                  scaleMin={lim.actuationMin}
+                  scaleMax={lim.actuationMax}
+                  dragStep={dragStep}
+                  hasSelection={hasSelection}
+                />
               )}
             </div>
           </div>
-          {releasePoint && hasSelection && releasePoint.rapidTriggerOn && (
-            <p className="actuation-release-note">
-              {tr(
-                'Rapid Trigger is on for these keys, so they release with Rapid Trigger instead.'
-              )}
-            </p>
-          )}
+          <ReleasePointNote releasePoint={releasePoint} hasSelection={hasSelection} />
         </article>
 
         <article

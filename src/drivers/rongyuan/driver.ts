@@ -272,6 +272,8 @@ export class RongyuanDriver implements KeyboardDriver {
       gamepad: false,
       pollingRates: [],
       releasePoint: columns !== null,
+      // LIFT is a depth from the top, encoded like TRAVEL
+      releaseIsDepth: columns !== null,
       topDeadzone: false,
       bottomDeadzone: columns !== null,
       writable: { keymap: true, actuation: switchWrites, advancedKeys: true },

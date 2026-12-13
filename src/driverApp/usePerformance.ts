@@ -67,14 +67,26 @@ export function useOpenAulaPerformance(
       })),
     [map, stepMm]
   );
+  // dead zones step as the board does when it is finer than 0.01 mm
+  const dzStep = stepMm < 0.01 ? stepMm : 0.01;
+  /** Release points of keys that use one (Rapid Trigger off), for the preview. */
+  const releasePreviewByKey = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(map(a => (!a.rapidTrigger ? a.releaseMm : undefined))).filter(
+          (e): e is [string, number] => e[1] !== undefined
+        )
+      ),
+    [map]
+  );
   const deadzonePreviewByKey = useMemo(
     () =>
       map(a => ({
-        top: formatMillimeters(snapToStep(a.topDeadzoneMm, 0, 1, 0.01)),
-        bottom: formatMillimeters(snapToStep(a.bottomDeadzoneMm, 0, 1, 0.01)),
+        top: formatMillimeters(snapToStep(a.topDeadzoneMm, 0, 1, dzStep), 2, stepMm),
+        bottom: formatMillimeters(snapToStep(a.bottomDeadzoneMm, 0, 1, dzStep), 2, stepMm),
         active: a.deadzoneEnabled
       })),
-    [map]
+    [map, dzStep, stepMm]
   );
 
   const hasSelection = selectedKeys.size > 0;
@@ -130,6 +142,7 @@ export function useOpenAulaPerformance(
     rapidTriggerByKey,
     rapidPreviewByKey,
     deadzonePreviewByKey,
+    releasePreviewByKey,
     hasSelection,
     allSelected: hasSelection && selectedKeys.size === keyIds.length,
     selectAll: () => setSelectedKeys(new Set(keyIds)),

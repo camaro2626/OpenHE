@@ -105,7 +105,7 @@ The drivers are tested in `tests/openhe-driver.test.mjs`, `tests/rongyuan-driver
 
 ## AULA keyboards (OpenAula)
 
-The AULA app from OpenAula is still here, unchanged, behind the **AULA keyboards** card on the start screen (the choice is remembered; **OpenHE home** in its device panel goes back). For AULA boards, the Windows tray service, Custom Effects, Rhythm Sync and the AULA documentation, see [OpenAula](https://github.com/shizunavn/OpenAula) itself.
+AULA boards use the original [OpenAula web app](https://open-aula.pages.dev/), which its author maintains; the **AULA keyboards** card on the start screen links there. For the Windows tray service, Custom Effects, Rhythm Sync and the AULA documentation, see [OpenAula](https://github.com/shizunavn/OpenAula) itself.
 
 ## Development
 

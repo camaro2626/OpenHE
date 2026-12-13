@@ -108,6 +108,11 @@ export type Hero68PreviewProps = {
   selectionEnabled?: boolean;
   overlayMode?: 'none' | 'actuation' | 'rapid' | 'deadzone' | 'stream';
   actuationValues?: Record<string, number>;
+  /**
+   * Release points by key, for keys that have one in use (Rapid Trigger
+   * off): shown under the actuation value, like the bottom dead zone.
+   */
+  releaseValues?: Record<string, number>;
   rapidPreviewValues?: Record<
     string,
     {
@@ -161,6 +166,7 @@ export default function Hero68Preview({
   selectionEnabled = true,
   overlayMode = 'none',
   actuationValues = {},
+  releaseValues,
   rapidPreviewValues = {},
   deadzonePreviewValues = {},
   streamPreviewValues = {},
@@ -655,6 +661,7 @@ export default function Hero68Preview({
                   const deadzonePreview = deadzonePreviewValues[key.id];
                   const streamPreview = streamPreviewValues[key.id];
                   const actuationValue = actuationValues[key.id] ?? 0;
+                  const releaseValue = releaseValues?.[key.id];
                   const showActuationOverlay = overlayMode === 'actuation';
                   const showRapidOverlay = overlayMode === 'rapid';
                   const rapidDisabled = showRapidOverlay && !rapidPreview?.active;
@@ -765,8 +772,14 @@ export default function Hero68Preview({
                             ) : showActuationOverlay ? (
                               <span className="hero-key-actuation-content">
                                 <span className="hero-key-actuation-value">
+                                  {releaseValue !== undefined ? '↓ ' : ''}
                                   {formatMillimeters(actuationValue)}
                                 </span>
+                                {releaseValue !== undefined && (
+                                  <span className="hero-key-actuation-value is-bottom">
+                                    ↑ {formatMillimeters(releaseValue)}
+                                  </span>
+                                )}
                                 {!advanced && (
                                   <span className="hero-key-actuation-name">
                                     {keyLabels?.[key.id] ?? key.label}
@@ -787,12 +800,12 @@ export default function Hero68Preview({
                                 className={`hero-key-actuation-content hero-key-rapid-overlay is-active ${rapidPreview.secondary ? 'is-split' : ''}`}
                               >
                                 <span className="hero-key-actuation-value">
-                                  {rapidPreview.secondary ? '↓' : ''}
+                                  {rapidPreview.secondary ? '↓ ' : ''}
                                   {rapidPreview.primary ?? '0.00'}
                                 </span>
                                 {rapidPreview.secondary && (
                                   <span className="hero-key-actuation-value is-bottom">
-                                    ↑{rapidPreview.secondary}
+                                    ↑ {rapidPreview.secondary}
                                   </span>
                                 )}
                                 {!advanced && (
@@ -805,10 +818,10 @@ export default function Hero68Preview({
                               // the top dead zone at the top, the bottom one at the bottom
                               <span className="hero-key-actuation-content hero-key-deadzone-overlay is-active">
                                 <span className="hero-key-actuation-value">
-                                  ↑{deadzonePreview.top ?? '0.00'}
+                                  ↑ {deadzonePreview.top ?? '0.00'}
                                 </span>
                                 <span className="hero-key-actuation-value is-bottom">
-                                  ↓{deadzonePreview.bottom ?? '0.00'}
+                                  ↓ {deadzonePreview.bottom ?? '0.00'}
                                 </span>
                                 {!advanced && (
                                   <span className="hero-key-actuation-name">

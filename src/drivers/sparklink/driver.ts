@@ -209,6 +209,12 @@ export class SparklinkDriver implements KeyboardDriver {
       layers: SL_LAYERS,
       travelMm,
       travelStepMm: stepMm,
+      // the board's resolution is also the shallowest actuation and Rapid
+      // Trigger distance (dead zones start at 0)
+      ranges: {
+        actuation: { min: stepMm, max: Math.round(travelMm / stepMm) * stepMm },
+        rapidTrigger: { min: stepMm, max: Math.round(travelMm / stepMm) * stepMm }
+      },
       actuation: true,
       rapidTrigger: true,
       rapidTriggerSplit: true,

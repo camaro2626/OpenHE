@@ -10,6 +10,11 @@ import { SwitchSimPreview } from '../app/components/SwitchSimPreview';
 import { Toggle } from '../app/components/Toggle';
 import { RangeControl } from '../app/components/RangeControl';
 import { VerticalRangeControl } from '../app/components/VerticalRangeControl';
+import {
+  ReleasePointNote,
+  ReleasePointSlider,
+  type ReleasePointControl
+} from '../app/components/ReleasePointSlider';
 export interface QuickSettingsPageProps {
   model: HeroDeviceModelId;
   /** Slider limits; OpenAula's defaults for the model when absent. */
@@ -77,6 +82,10 @@ export interface QuickSettingsPageProps {
   handleTachyonChange: (enabled: boolean) => Promise<void>;
   deviceConnected: boolean;
   setQuickPreviewMode: Dispatch<SetStateAction<'none' | 'actuation' | 'rapid' | 'deadzone'>>;
+  /** The release point with Rapid Trigger off, where the board has one. */
+  releasePoint?: ReleasePointControl;
+  /** Per-key release depths for the preview (keys with Rapid Trigger off). */
+  releaseByKey?: Record<string, number>;
 }
 function QuickSettingsPage({
   model,
@@ -129,12 +138,18 @@ function QuickSettingsPage({
   tachyon,
   handleTachyonChange,
   deviceConnected,
-  setQuickPreviewMode
+  setQuickPreviewMode,
+  releasePoint,
+  releaseByKey
 }: QuickSettingsPageProps) {
   const { tr } = useI18n();
   const lim = limits ?? travelLimitsForModel(model);
   const rapidTriggerValues = lim.rtValues;
   const minRt = lim.rtMin;
+  // Coarse drag snapping is a convenience; a board that resolves finer than
+  // 0.01 mm drags at its own step.
+  const actuationDragStep = lim.step < 0.01 ? undefined : 0.05;
+  const fineDragStep = lim.step < 0.01 ? undefined : 0.01;
   return (
     <div className="page quick-page page-enter">
       <section className="keyboard-stage">
@@ -146,6 +161,7 @@ function QuickSettingsPage({
           onSelectKeys={onSelectKeys}
           overlayMode={quickPreviewMode}
           actuationValues={actuationByKey}
+          releaseValues={releaseByKey}
           rapidPreviewValues={rapidPreviewByKey}
           deadzonePreviewValues={deadzonePreviewByKey}
         />
@@ -185,40 +201,59 @@ function QuickSettingsPage({
               {tr('Set the point at which a key activates when pressed for all selected keys.')}
             </p>
           </div>
-          <div className="actuation-visual with-switch-preview">
-            <div
-              className={`selected-switch-preview ${switchProfileMixed || (hasSelection && actuationMixed) ? 'is-mixed' : ''}`}
-              aria-hidden="true"
-            >
-              <SwitchSimPreview
-                selectedSwitch={selectedSwitch}
-                switchProfileMixed={switchProfileMixed}
-                hasSelection={hasSelection}
-                actuation={actuation}
-                actuationMixed={actuationMixed}
-                deadzoneEnabled={deadzoneEnabled}
-                deadzoneEnabledMixed={deadzoneEnabledMixed}
-                topDeadzone={topDeadzone}
-                topDeadzoneMixed={topDeadzoneMixed}
-                bottomDeadzone={bottomDeadzone}
-                bottomDeadzoneMixed={bottomDeadzoneMixed}
-                showSwitchName
+          <div
+            className={`actuation-visual with-switch-preview ${releasePoint ? 'has-release' : ''}`}
+          >
+            {/* two sliders fill the card; the Actuation Point page keeps the switch */}
+            {!releasePoint && (
+              <div
+                className={`selected-switch-preview ${switchProfileMixed || (hasSelection && actuationMixed) ? 'is-mixed' : ''}`}
+                aria-hidden="true"
+              >
+                <SwitchSimPreview
+                  selectedSwitch={selectedSwitch}
+                  switchProfileMixed={switchProfileMixed}
+                  hasSelection={hasSelection}
+                  actuation={actuation}
+                  actuationMixed={actuationMixed}
+                  deadzoneEnabled={deadzoneEnabled}
+                  deadzoneEnabledMixed={deadzoneEnabledMixed}
+                  topDeadzone={topDeadzone}
+                  topDeadzoneMixed={topDeadzoneMixed}
+                  bottomDeadzone={bottomDeadzone}
+                  bottomDeadzoneMixed={bottomDeadzoneMixed}
+                  showSwitchName
+                />
+              </div>
+            )}
+            <div className={releasePoint ? 'quick-actuation-sliders' : 'quick-actuation-single'}>
+              <VerticalRangeControl
+                value={actuation}
+                min={lim.actuationMin}
+                max={lim.actuationMax}
+                step={lim.step}
+                dragStep={actuationDragStep}
+                suffix="mm"
+                disabled={!hasSelection}
+                direction="top"
+                readout={releasePoint ? 'left' : undefined}
+                caption={releasePoint ? tr('Actuation') : undefined}
+                mixed={actuationMixed}
+                mixedPlaceholder="MIXED"
+                onChange={setActuationForSelection}
               />
+              {releasePoint && (
+                <ReleasePointSlider
+                  releasePoint={releasePoint}
+                  scaleMin={lim.actuationMin}
+                  scaleMax={lim.actuationMax}
+                  dragStep={actuationDragStep}
+                  hasSelection={hasSelection}
+                />
+              )}
             </div>
-            <VerticalRangeControl
-              value={actuation}
-              min={lim.actuationMin}
-              max={lim.actuationMax}
-              step={lim.step}
-              dragStep={0.05}
-              suffix="mm"
-              disabled={!hasSelection}
-              direction="top"
-              mixed={actuationMixed}
-              mixedPlaceholder="MIXED"
-              onChange={setActuationForSelection}
-            />
           </div>
+          <ReleasePointNote releasePoint={releasePoint} hasSelection={hasSelection} />
         </article>
 
         <article
@@ -264,7 +299,7 @@ function QuickSettingsPage({
                   min={minRt}
                   max={lim.rtMax}
                   step={lim.step}
-                  dragStep={0.01}
+                  dragStep={fineDragStep}
                   allowedValues={rapidTriggerValues}
                   suffix="mm"
                   recommendedValue={0.65}
@@ -288,7 +323,7 @@ function QuickSettingsPage({
                     min={minRt}
                     max={lim.rtMax}
                     step={lim.step}
-                    dragStep={0.01}
+                    dragStep={fineDragStep}
                     allowedValues={rapidTriggerValues}
                     suffix="mm"
                     recommendedValue={0.5}
@@ -310,7 +345,7 @@ function QuickSettingsPage({
                     min={minRt}
                     max={lim.rtMax}
                     step={lim.step}
-                    dragStep={0.01}
+                    dragStep={fineDragStep}
                     allowedValues={rapidTriggerValues}
                     suffix="mm"
                     recommendedValue={0.55}

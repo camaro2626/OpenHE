@@ -640,6 +640,7 @@
   line-height: 1.45;
 }
 .landing-aula {
+  text-decoration: none;
   cursor: pointer;
   transition:
     border-color var(--duration-fast) ease,
@@ -1155,4 +1156,39 @@
   .drv-live-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Quick Settings: the actuation slider and, where the board has one, the
+   release slider beside it on the same scale */
+.quick-actuation-sliders,
+.quick-actuation-single {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 0 0 auto;
+}
+.actuation-release-slider.is-unavailable .vertical-meter {
+  opacity: 0.42;
+}
+/* two sliders fill the card (no switch picture; the Actuation Point page has it) */
+.with-switch-preview.has-release {
+  justify-content: center;
+}
+.quick-actuation-sliders {
+  gap: 14px;
+}
+.quick-actuation-sliders .vertical-meter {
+  gap: 6px;
+}
+.quick-actuation-sliders .meter-readout {
+  gap: 4px;
+}
+.quick-actuation-sliders .meter-value {
+  min-width: 56px;
+}
+.quick-actuation-sliders .meter-value-input {
+  padding: 0 6px;
+}
+.quick-actuation-sliders .meter-value-input input {
+  width: 44px;
 }

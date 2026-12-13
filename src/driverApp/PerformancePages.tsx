@@ -132,6 +132,25 @@ export function driverLimits(driver: KeyboardDriver): TravelLimits {
   };
 }
 
+/**
+ * The release point control (Rapid Trigger off), where the board has one:
+ * on the board's step, never deeper than the actuation point where it is a
+ * depth (actuationLimits), unavailable while Rapid Trigger is on.
+ */
+function releasePointProps(perf: OpenAulaPerformance, driver: KeyboardDriver) {
+  const c = driver.capabilities;
+  if (!c.releasePoint) return undefined;
+  return {
+    value: perf.release,
+    mixed: perf.releaseMixed,
+    onChange: perf.setReleaseForSelection,
+    min: driverLimits(driver).actuationMin,
+    max: Math.min(perf.releaseMax, c.ranges?.actuation?.max ?? c.travelMm),
+    step: c.travelStepMm > 0 ? c.travelStepMm : 0.01,
+    rapidTriggerOn: perf.rapidTrigger && !perf.rapidTriggerMixed
+  };
+}
+
 function perfPageProps(perf: OpenAulaPerformance, driver: KeyboardDriver) {
   return {
     model: perf.model,
@@ -193,6 +212,8 @@ export function DriverQuickPage(props: Props & { sw?: SwitchSetupState }) {
         actuation={perf.actuation}
         actuationMixed={perf.actuationMixed}
         setActuationForSelection={perf.setActuationForSelection}
+        releasePoint={releasePointProps(perf, driver)}
+        releaseByKey={perf.releasePreviewByKey}
         tachyonBusy={false}
         tachyon={false}
         handleTachyonChange={async () => undefined}
@@ -306,24 +327,8 @@ export function DriverActuationPage(props: Props & { hall: Hall; sw?: SwitchSetu
         actuationHallTravelPercent={f.travelPercent}
         actuationHallThresholdPercent={f.thresholdPercent}
         actuationHallThresholdMm={f.thresholdMm}
-        releasePoint={
-          driver.capabilities.releasePoint
-            ? {
-                value: perf.release,
-                mixed: perf.releaseMixed,
-                onChange: perf.setReleaseForSelection,
-                min: Math.max(driver.capabilities.travelStepMm, 0.1),
-                // never deeper than the actuation point (actuationLimits)
-                max: Math.min(
-                  perf.releaseMax,
-                  driver.capabilities.ranges?.actuation?.max ?? driver.capabilities.travelMm
-                ),
-                step:
-                  driver.capabilities.travelStepMm > 0 ? driver.capabilities.travelStepMm : 0.01,
-                rapidTriggerOn: perf.rapidTrigger && !perf.rapidTriggerMixed
-              }
-            : undefined
-        }
+        releasePoint={releasePointProps(perf, driver)}
+        releaseByKey={perf.releasePreviewByKey}
       />
       <ActuationSave {...props} />
     </div>

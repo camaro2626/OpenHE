@@ -199,12 +199,14 @@ test('HERO 68 XS 0.005 mm rapid trigger with 0.01 dragStep and vertical deadzone
 });
 
 test('ActuationPage, RapidPage, and QuickSettingsPage configure expected dragStep values', () => {
+  // coarse drag snapping (0.05 mm actuation, 0.01 mm sensitivity), dropped on
+  // boards that resolve finer than 0.01 mm so they drag at their own step
   for (const file of ['src/pages/ActuationPage.tsx', 'src/pages/QuickSettingsPage.tsx']) {
     const source = fs.readFileSync(file, 'utf8');
-    assert.equal(source.includes('dragStep={0.05}'), true, `${file} missing dragStep={0.05}`);
+    assert.match(source, /lim\.step < 0\.01 \? undefined : 0\.05/, `${file} actuation dragStep`);
   }
   for (const file of ['src/pages/RapidPage.tsx', 'src/pages/QuickSettingsPage.tsx']) {
     const source = fs.readFileSync(file, 'utf8');
-    assert.equal(source.includes('dragStep={0.01}'), true, `${file} missing dragStep={0.01}`);
+    assert.match(source, /step < 0\.01 \? undefined : 0\.01/, `${file} sensitivity dragStep`);
   }
 });

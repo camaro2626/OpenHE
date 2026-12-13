@@ -1,6 +1,6 @@
 import {
-  ArrowRight,
   Cable,
+  ExternalLink,
   Gauge,
   Keyboard,
   Layers,
@@ -11,7 +11,6 @@ import {
   Activity
 } from 'lucide-react';
 import logo from '../assets/openhe-logo.png';
-import { appMode } from '../appMode';
 import { BRAND } from '../brand';
 import { driverConnection, useDriverConnection } from './store';
 
@@ -58,7 +57,10 @@ const FEATURES = [
   }
 ] as const;
 
-/** Start screen: connect an OpenHE-firmware or RongYuan board, or go to the AULA app. */
+/** The original OpenAula web app, which its author maintains, for AULA boards. */
+const OPENAULA_APP_URL = 'https://open-aula.pages.dev/';
+
+/** Start screen: connect an OpenHE-firmware or RongYuan board, or go to the OpenAula app. */
 export function Landing() {
   const conn = useDriverConnection();
   const supported = driverConnection.supported();
@@ -140,19 +142,20 @@ export function Landing() {
                 <span>{f.detail}</span>
               </div>
             ))}
-            <button
-              type="button"
+            <a
               className="landing-family landing-aula"
-              onClick={() => appMode.set('aula')}
+              href={OPENAULA_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
             >
               <b>
-                AULA keyboards <ArrowRight size={15} />
+                AULA keyboards <ExternalLink size={15} />
               </b>
               <span>
                 HERO 68, HERO 84, HERO 68 XS and WIN 68 HE MAX use the OpenAula app, with lighting,
-                macros and gamepad.
+                macros and gamepad. Opens the OpenAula web app, maintained by its author.
               </span>
-            </button>
+            </a>
           </div>
         </section>
 

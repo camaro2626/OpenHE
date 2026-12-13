@@ -208,7 +208,8 @@ function sparklinkBoard(): ReportTransport {
         else st.rate = o[3] = q[3];
         break;
       case 0x020c:
-        o[3] = 10;
+        // 0.001 mm resolution
+        o[3] = 1;
         break;
       case 0x020e:
         o[3] = 16;
