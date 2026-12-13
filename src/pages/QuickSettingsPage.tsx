@@ -189,7 +189,7 @@ function QuickSettingsPage({
         />
       </div>
 
-      <section className="quick-grid">
+      <section className={`quick-grid ${releasePoint ? 'has-release' : ''}`}>
         <article
           className={`setting-card ${!hasSelection ? 'is-unavailable' : ''}`}
           onMouseEnter={() => setQuickPreviewMode('actuation')}
@@ -204,28 +204,25 @@ function QuickSettingsPage({
           <div
             className={`actuation-visual with-switch-preview ${releasePoint ? 'has-release' : ''}`}
           >
-            {/* two sliders fill the card; the Actuation Point page keeps the switch */}
-            {!releasePoint && (
-              <div
-                className={`selected-switch-preview ${switchProfileMixed || (hasSelection && actuationMixed) ? 'is-mixed' : ''}`}
-                aria-hidden="true"
-              >
-                <SwitchSimPreview
-                  selectedSwitch={selectedSwitch}
-                  switchProfileMixed={switchProfileMixed}
-                  hasSelection={hasSelection}
-                  actuation={actuation}
-                  actuationMixed={actuationMixed}
-                  deadzoneEnabled={deadzoneEnabled}
-                  deadzoneEnabledMixed={deadzoneEnabledMixed}
-                  topDeadzone={topDeadzone}
-                  topDeadzoneMixed={topDeadzoneMixed}
-                  bottomDeadzone={bottomDeadzone}
-                  bottomDeadzoneMixed={bottomDeadzoneMixed}
-                  showSwitchName
-                />
-              </div>
-            )}
+            <div
+              className={`selected-switch-preview ${switchProfileMixed || (hasSelection && actuationMixed) ? 'is-mixed' : ''}`}
+              aria-hidden="true"
+            >
+              <SwitchSimPreview
+                selectedSwitch={selectedSwitch}
+                switchProfileMixed={switchProfileMixed}
+                hasSelection={hasSelection}
+                actuation={actuation}
+                actuationMixed={actuationMixed}
+                deadzoneEnabled={deadzoneEnabled}
+                deadzoneEnabledMixed={deadzoneEnabledMixed}
+                topDeadzone={topDeadzone}
+                topDeadzoneMixed={topDeadzoneMixed}
+                bottomDeadzone={bottomDeadzone}
+                bottomDeadzoneMixed={bottomDeadzoneMixed}
+                showSwitchName
+              />
+            </div>
             <div className={releasePoint ? 'quick-actuation-sliders' : 'quick-actuation-single'}>
               <VerticalRangeControl
                 value={actuation}

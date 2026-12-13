@@ -1170,9 +1170,38 @@
 .actuation-release-slider.is-unavailable .vertical-meter {
   opacity: 0.42;
 }
-/* two sliders fill the card (no switch picture; the Actuation Point page has it) */
+/* With a release slider the actuation card takes a little more width (the
+   Rapid Trigger and dead zone readouts get tighter to make room) and its
+   switch picture shrinks; on a card too narrow for all three it is left out. */
+@container quickpage (min-width: 1000px) {
+  .quick-grid.has-release {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.quick-grid.has-release > .setting-card:first-child {
+  container: quickactuation / inline-size;
+}
 .with-switch-preview.has-release {
+  gap: 12px;
   justify-content: center;
+}
+.with-switch-preview.has-release .selected-switch-preview {
+  flex: 0 0 88px;
+  gap: 6px;
+}
+.with-switch-preview.has-release .selected-switch-preview canvas.switch-sim-canvas,
+.with-switch-preview.has-release .selected-switch-preview img {
+  width: 88px;
+  height: 88px;
+}
+.with-switch-preview.has-release .selected-switch-preview span {
+  font-size: 10px;
+  text-align: center;
+}
+@container quickactuation (max-width: 350px) {
+  .with-switch-preview.has-release .selected-switch-preview {
+    display: none;
+  }
 }
 .quick-actuation-sliders {
   gap: 14px;
@@ -1180,15 +1209,25 @@
 .quick-actuation-sliders .vertical-meter {
   gap: 6px;
 }
-.quick-actuation-sliders .meter-readout {
+.quick-actuation-sliders .meter-readout,
+.quick-grid.has-release .meter-readout {
   gap: 4px;
 }
-.quick-actuation-sliders .meter-value {
+.quick-actuation-sliders .meter-value,
+.quick-grid.has-release .meter-value {
   min-width: 56px;
 }
-.quick-actuation-sliders .meter-value-input {
+.quick-actuation-sliders .meter-value-input,
+.quick-grid.has-release .meter-value-input {
   padding: 0 6px;
 }
-.quick-actuation-sliders .meter-value-input input {
+.quick-actuation-sliders .meter-value-input input,
+.quick-grid.has-release .meter-value-input input {
   width: 44px;
+}
+.quick-grid.has-release .deadzone-card {
+  padding-inline: 8px;
+}
+.quick-grid.has-release .deadzone-card .vertical-meter {
+  gap: 6px;
 }
