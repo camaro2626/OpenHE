@@ -1170,12 +1170,30 @@
 .actuation-release-slider.is-unavailable .vertical-meter {
   opacity: 0.42;
 }
-/* With a release slider the actuation card takes a little more width (the
-   Rapid Trigger and dead zone readouts get tighter to make room) and its
-   switch picture shrinks; on a card too narrow for all three it is left out. */
-@container quickpage (min-width: 1000px) {
+/* With a release slider the actuation card needs more room: three columns
+   (actuation a little wider) on wide pages, else two with the dead zone card
+   across the full width, so the cards' outer edges always meet the
+   keyboard's. Inside a card, content that no longer fits side by side
+   stacks instead of overflowing. */
+@container quickpage (min-width: 1010px) {
   .quick-grid.has-release {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@container quickpage (min-width: 601px) and (max-width: 1009px) {
+  .quick-grid.has-release {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quick-grid.has-release .deadzone-setting-card {
+    grid-column: 1 / -1;
+  }
+}
+@container quickpage (max-width: 600px) {
+  .quick-grid.has-release {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quick-grid.has-release .deadzone-setting-card {
+    grid-column: auto;
   }
 }
 .quick-grid.has-release > .setting-card:first-child {
@@ -1198,9 +1216,15 @@
   font-size: 10px;
   text-align: center;
 }
+/* too narrow for the switch beside both sliders: the switch sits above them */
 @container quickactuation (max-width: 350px) {
+  .with-switch-preview.has-release {
+    height: auto;
+    flex-direction: column;
+    gap: 10px;
+  }
   .with-switch-preview.has-release .selected-switch-preview {
-    display: none;
+    flex: 0 0 auto;
   }
 }
 .quick-actuation-sliders {
@@ -1230,4 +1254,8 @@
 }
 .quick-grid.has-release .deadzone-card .vertical-meter {
   gap: 6px;
+}
+/* the two dead zone sliders stack when their card gets narrow */
+.quick-grid.has-release .standalone-deadzone-grid {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
 }
