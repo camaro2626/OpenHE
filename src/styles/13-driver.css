@@ -1171,8 +1171,8 @@
   opacity: 0.42;
 }
 /* With a release slider the actuation card needs more room: three columns
-   (actuation a little wider) on wide pages, else two with the dead zone card
-   across the full width, so the cards' outer edges always meet the
+   (actuation a little wider) on wide pages, else actuation across the full
+   width with Rapid Trigger and dead zone side by side below it, so the cards' outer edges always meet the
    keyboard's. Inside a card, content that no longer fits side by side
    stacks instead of overflowing. */
 @container quickpage (min-width: 1010px) {
@@ -1184,8 +1184,12 @@
   .quick-grid.has-release {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .quick-grid.has-release .deadzone-setting-card {
+  /* the actuation card, which needs the room, gets its own row */
+  .quick-grid.has-release > .setting-card:first-child {
     grid-column: 1 / -1;
+  }
+  .quick-grid.has-release .deadzone-setting-card {
+    grid-column: auto;
   }
 }
 @container quickpage (max-width: 600px) {
@@ -1257,5 +1261,5 @@
 }
 /* the two dead zone sliders stack when their card gets narrow */
 .quick-grid.has-release .standalone-deadzone-grid {
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
