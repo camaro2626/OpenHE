@@ -481,10 +481,14 @@ export default function Hero68Preview({
         commitBatchSelection(nextSelection, session.liveSelection);
         session.liveSelection = nextSelection;
       } else {
-        // Swipe drag inside keys: only adds to selection (never deselects)
+        // Swipe drag across keys paints the first key's new state: starting
+        // on an unselected key selects every key crossed, starting on a
+        // selected one deselects them
         const nextSelection = new Set(session.liveSelection);
+        const paint = (id: string) =>
+          session.deselect ? nextSelection.delete(id) : nextSelection.add(id);
         if (session.startKeyId) {
-          nextSelection.add(session.startKeyId);
+          paint(session.startKeyId);
         }
         for (const k of session.keyRects) {
           if (
@@ -496,7 +500,7 @@ export default function Hero68Preview({
               k
             )
           ) {
-            nextSelection.add(k.id);
+            paint(k.id);
           }
         }
         session.lastClientX = event.clientX;
