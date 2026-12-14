@@ -198,15 +198,20 @@ test('HERO 68 XS 0.005 mm rapid trigger with 0.01 dragStep and vertical deadzone
   );
 });
 
-test('ActuationPage, RapidPage, and QuickSettingsPage configure expected dragStep values', () => {
-  // coarse drag snapping (0.05 mm actuation, 0.01 mm sensitivity), dropped on
-  // boards that resolve finer than 0.01 mm so they drag at their own step
-  for (const file of ['src/pages/ActuationPage.tsx', 'src/pages/QuickSettingsPage.tsx']) {
+test('the performance pages drag at the board\'s own step (no coarse drag snapping)', () => {
+  for (const file of ['src/pages/ActuationPage.tsx', 'src/pages/QuickSettingsPage.tsx', 'src/pages/RapidPage.tsx']) {
     const source = fs.readFileSync(file, 'utf8');
-    assert.match(source, /lim\.step < 0\.01 \? undefined : 0\.05/, `${file} actuation dragStep`);
+    assert.equal(/dragStep=/.test(source), false, `${file} sets a dragStep`);
   }
-  for (const file of ['src/pages/RapidPage.tsx', 'src/pages/QuickSettingsPage.tsx']) {
-    const source = fs.readFileSync(file, 'utf8');
-    assert.match(source, /step < 0\.01 \? undefined : 0\.01/, `${file} sensitivity dragStep`);
-  }
+});
+
+test('steps are round multiples, not counted from the minimum', () => {
+  // a 0.001 mm minimum on a 0.005 mm board: 0.050, not 0.051
+  assert.equal(helpers.snapToStep(0.052, 0.001, 4, 0.005), 0.05);
+  assert.equal(helpers.snapToStep(0.0005, 0.001, 4, 0.005), 0.001); // the minimum itself
+  assert.equal(helpers.snapToStep(3.95, 0.1, 3.945, 0.01), 3.945); // the end, off the grid
+  assert.equal(helpers.snapToStep(1.2344, 0.001, 4, 0.001), 1.234); // typed: any value at the resolution
+  const scale = { kind: 'continuous', min: 0.001, max: 4.001, step: 0.005 };
+  assert.equal(sliderDrag.ratioToValue(scale, 0.5), 2);
+  assert.equal(sliderDrag.ratioToValue(scale, 0), 0.001);
 });

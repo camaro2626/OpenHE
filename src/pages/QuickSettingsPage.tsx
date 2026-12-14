@@ -146,10 +146,6 @@ function QuickSettingsPage({
   const lim = limits ?? travelLimitsForModel(model);
   const rapidTriggerValues = lim.rtValues;
   const minRt = lim.rtMin;
-  // Coarse drag snapping is a convenience; a board that resolves finer than
-  // 0.01 mm drags at its own step.
-  const actuationDragStep = lim.step < 0.01 ? undefined : 0.05;
-  const fineDragStep = lim.step < 0.01 ? undefined : 0.01;
   return (
     <div className="page quick-page page-enter">
       <section className="keyboard-stage">
@@ -229,7 +225,6 @@ function QuickSettingsPage({
                 min={lim.actuationMin}
                 max={lim.actuationMax}
                 step={lim.step}
-                dragStep={actuationDragStep}
                 suffix="mm"
                 disabled={!hasSelection}
                 direction="top"
@@ -244,7 +239,6 @@ function QuickSettingsPage({
                   releasePoint={releasePoint}
                   scaleMin={lim.actuationMin}
                   scaleMax={lim.actuationMax}
-                  dragStep={actuationDragStep}
                   hasSelection={hasSelection}
                 />
               )}
@@ -296,7 +290,6 @@ function QuickSettingsPage({
                   min={minRt}
                   max={lim.rtMax}
                   step={lim.step}
-                  dragStep={fineDragStep}
                   allowedValues={rapidTriggerValues}
                   suffix="mm"
                   recommendedValue={0.65}
@@ -320,7 +313,6 @@ function QuickSettingsPage({
                     min={minRt}
                     max={lim.rtMax}
                     step={lim.step}
-                    dragStep={fineDragStep}
                     allowedValues={rapidTriggerValues}
                     suffix="mm"
                     recommendedValue={0.5}
@@ -342,7 +334,6 @@ function QuickSettingsPage({
                     min={minRt}
                     max={lim.rtMax}
                     step={lim.step}
-                    dragStep={fineDragStep}
                     allowedValues={rapidTriggerValues}
                     suffix="mm"
                     recommendedValue={0.55}

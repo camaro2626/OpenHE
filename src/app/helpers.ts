@@ -138,13 +138,21 @@ export function formatMillimeters(value: number, minDecimals = 2, stepMm = displ
 export function clampNumber(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
+/** Dragging snaps no finer than this: round numbers; typing goes to the board's step. */
+export const MIN_DRAG_STEP_MM = 0.005;
+export const defaultDragStep = (step: number, dragStep?: number) =>
+  dragStep ?? (step < MIN_DRAG_STEP_MM ? MIN_DRAG_STEP_MM : undefined);
+
+/**
+ * The nearest round multiple of `step` (0.005, 0.010, ... not min + n * step),
+ * kept within min..max: the ends themselves are allowed when off the grid.
+ */
 export function snapToStep(value: number, min: number, max: number, step: number) {
   const minUm = Math.round(min * 1000);
   const maxUm = Math.round(max * 1000);
   const stepUm = Math.max(1, Math.round(step * 1000));
   const clampedUm = Math.min(maxUm, Math.max(minUm, Math.round(value * 1000)));
-  const steps = Math.round((clampedUm - minUm) / stepUm);
-  const snappedUm = Math.min(maxUm, Math.max(minUm, minUm + steps * stepUm));
+  const snappedUm = Math.min(maxUm, Math.max(minUm, Math.round(clampedUm / stepUm) * stepUm));
   return Number((snappedUm / 1000).toFixed(3));
 }
 export function snapToAllowedValue(value: number, allowedValues: readonly number[]) {

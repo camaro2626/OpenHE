@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 import type { ReactNode } from 'react';
-import { formatMillimeters, snapToStep } from '../helpers';
+import { defaultDragStep, formatMillimeters, snapToStep } from '../helpers';
 import { useSliderPointerDrag } from './useSliderPointerDrag';
 
 function VerticalRangeControl({
@@ -71,9 +71,10 @@ function VerticalRangeControl({
   };
 
   const fineScale = { kind: 'continuous' as const, min, max, step: effectiveStep };
+  const drag = defaultDragStep(effectiveStep, dragStep);
   const dragScale =
-    dragStep != null && dragStep > effectiveStep
-      ? { kind: 'continuous' as const, min, max, step: dragStep }
+    drag != null && drag > effectiveStep
+      ? { kind: 'continuous' as const, min, max, step: drag }
       : undefined;
 
   const pointerHandlers = useSliderPointerDrag({

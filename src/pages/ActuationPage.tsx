@@ -106,8 +106,6 @@ function ActuationPage({
   releaseByKey
 }: ActuationPageProps) {
   const lim = limits ?? travelLimitsForModel(model);
-  // dragging snaps to 0.05 mm, except on boards finer than 0.01 mm
-  const dragStep = lim.step < 0.01 ? undefined : 0.05;
   const { tr } = useI18n();
   const [cardHovered, setCardHovered] = useState(false);
   const resolvedPreviewWidth =
@@ -229,7 +227,6 @@ function ActuationPage({
                 min={lim.actuationMin}
                 max={lim.actuationMax}
                 step={lim.step}
-                dragStep={dragStep}
                 suffix="mm"
                 direction="top"
                 readout="left"
@@ -256,7 +253,6 @@ function ActuationPage({
                   releasePoint={releasePoint}
                   scaleMin={lim.actuationMin}
                   scaleMax={lim.actuationMax}
-                  dragStep={dragStep}
                   hasSelection={hasSelection}
                 />
               )}

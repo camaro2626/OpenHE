@@ -74,6 +74,15 @@ function scaleValueToIndex(scale: SliderStepScale, value: number): number {
   return clampNumber(Math.round((Math.round(clamped * 1000) - minUm) / stepUm), 0, maxIndex);
 }
 
+/** The value under a point of the track: a continuous scale snaps to round multiples of its step. */
+function ratioToValue(scale: SliderStepScale, ratio: number): number {
+  if (scale.kind === 'continuous') {
+    const r = clampNumber(ratio, 0, 1);
+    return snapToStep(scale.min + r * (scale.max - scale.min), scale.min, scale.max, scale.step);
+  }
+  return scaleIndexToValue(scale, ratioToScaleIndex(scale, ratio));
+}
+
 function ratioToScaleIndex(scale: SliderStepScale, ratio: number): number {
   const maxIndex = Math.max(0, getScaleCount(scale) - 1);
   return clampNumber(Math.round(clampNumber(ratio, 0, 1) * maxIndex), 0, maxIndex);
@@ -132,8 +141,7 @@ function beginSliderDrag({
     };
   }
 
-  const clickedIndex = ratioToScaleIndex(activeScale, ratioFromCoord(coordPx, axis));
-  const clickedValue = scaleIndexToValue(activeScale, clickedIndex);
+  const clickedValue = ratioToValue(activeScale, ratioFromCoord(coordPx, axis));
 
   return {
     session: {
@@ -174,11 +182,7 @@ function updateSliderDrag(
     session.hasMovedBeyondThreshold = true;
   }
 
-  const nextIndex = ratioToScaleIndex(
-    activeScale,
-    ratioFromCoord(coordPx - session.grabOffsetPx, axis)
-  );
-  const nextValue = scaleIndexToValue(activeScale, nextIndex);
+  const nextValue = ratioToValue(activeScale, ratioFromCoord(coordPx - session.grabOffsetPx, axis));
   if (nextValue === session.sessionValue) {
     return null;
   }
@@ -190,6 +194,7 @@ export {
   beginSliderDrag,
   getScaleCount,
   ratioToScaleIndex,
+  ratioToValue,
   scaleIndexToValue,
   scaleValueToIndex,
   updateSliderDrag

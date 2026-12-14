@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type * as React from 'react';
 import {
   clampNumber,
+  defaultDragStep,
   formatMillimeters,
   RAPID_TRIGGER_VALUES_XS,
   snapToAllowedValue,
@@ -130,16 +131,17 @@ function RangeControl({
   const fineScale = hasAllowedValues
     ? ({ kind: 'discrete', values: resolvedAllowedValues! } as const)
     : ({ kind: 'continuous', min: minAllowed, max: maxAllowed, step } as const);
+  const drag = hasAllowedValues ? dragStep : defaultDragStep(stepAllowed, dragStep);
   const dragScale =
-    dragStep != null && dragStep > stepAllowed
+    drag != null && drag > stepAllowed
       ? hasAllowedValues
         ? ({
             kind: 'discrete',
             values: resolvedAllowedValues!.filter(
-              (v, index) => index === 0 || Math.round(v * 1000) % Math.round(dragStep * 1000) === 0
+              (v, index) => index === 0 || Math.round(v * 1000) % Math.round(drag * 1000) === 0
             )
           } as const)
-        : ({ kind: 'continuous', min: minAllowed, max: maxAllowed, step: dragStep } as const)
+        : ({ kind: 'continuous', min: minAllowed, max: maxAllowed, step: drag } as const)
       : undefined;
 
   const pointerHandlers = useSliderPointerDrag({

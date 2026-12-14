@@ -267,7 +267,6 @@ function RapidPage({
                 min={minRt}
                 max={lim.rtMax}
                 step={lim.step}
-                dragStep={lim.step < 0.01 ? undefined : 0.01}
                 allowedValues={rapidTriggerValues}
                 suffix="mm"
                 recommendedValue={0.65}
@@ -289,7 +288,6 @@ function RapidPage({
                   min={minRt}
                   max={lim.rtMax}
                   step={lim.step}
-                  dragStep={lim.step < 0.01 ? undefined : 0.01}
                   allowedValues={rapidTriggerValues}
                   suffix="mm"
                   recommendedValue={0.5}
@@ -305,7 +303,6 @@ function RapidPage({
                   min={minRt}
                   max={lim.rtMax}
                   step={lim.step}
-                  dragStep={lim.step < 0.01 ? undefined : 0.01}
                   allowedValues={rapidTriggerValues}
                   suffix="mm"
                   recommendedValue={0.55}
