@@ -239,11 +239,14 @@
 }
 .hero-key-actuation-value {
   position: absolute;
-  top: 0.17em;
-  left: 0.26em;
+  top: 0.2em;
+  left: 0.15em;
+  right: 0.15em;
   margin: 0;
   padding: 0;
-  color: rgb(255, 255, 255);
+  overflow: hidden;
+  text-align: center;
+  color: var(--brand);
   font-size: 0.72em;
   font-weight: 600;
   line-height: 1.05;
@@ -292,10 +295,16 @@
   right: 0.28em;
   bottom: 0.25em;
 }
-/* A second value (split Rapid Trigger release, bottom dead zone) sits bottom left. */
+/* Values sit centred at the top, a second one (release point, split Rapid
+   Trigger release, bottom dead zone) centred at the bottom, in the accent
+   colour; the key's name keeps its own colour. */
 .hero-key-actuation-value.is-bottom {
   top: auto;
-  bottom: 0.17em;
+  bottom: 0.2em;
+}
+/* over Hall Stream's yellow travel fill the value stays white */
+.hero-key-stream-overlay .hero-key-actuation-value {
+  color: #fff;
 }
 
 .hero-key-overlay-value,

@@ -570,7 +570,7 @@
   container-name: quickpage;
 }
 .keyboard-stage {
-  min-height: clamp(226px, 28vh, 292px);
+  min-height: var(--kb-stage-height);
   display: grid;
   place-items: center;
   padding: 10px 0 4px;
@@ -578,5 +578,5 @@
 }
 
 .keyboard-stage:has(.is-hero84) {
-  min-height: clamp(268px, 33vh, 338px);
+  min-height: var(--kb-stage-height-6row);
 }

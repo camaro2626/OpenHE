@@ -1261,5 +1261,5 @@
 }
 /* the two dead zone sliders stack when their card gets narrow */
 .quick-grid.has-release .standalone-deadzone-grid {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(133px, 1fr));
 }

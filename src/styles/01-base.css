@@ -65,6 +65,9 @@
   --line: rgba(255, 255, 255, 0.055);
   --line-strong: rgba(255, 255, 255, 0.105);
   --brand: #ffd45c;
+  /* the keyboard preview's area: its height caps the preview's size */
+  --kb-stage-height: clamp(226px, 40vh, 400px);
+  --kb-stage-height-6row: clamp(268px, 46vh, 470px);
   --brand-soft: rgba(255, 212, 92, 0.13);
   --brand-ink: #171818;
   --duration-fast: 140ms;

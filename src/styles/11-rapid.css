@@ -7,7 +7,7 @@
 }
 
 .rapid-keyboard-stage {
-  min-height: clamp(226px, 28vh, 292px);
+  min-height: var(--kb-stage-height);
   padding: 10px 0 4px;
 }
 
@@ -270,5 +270,5 @@
 }
 
 .rapid-keyboard-stage:has(.is-hero84) {
-  min-height: clamp(268px, 33vh, 338px);
+  min-height: var(--kb-stage-height-6row);
 }

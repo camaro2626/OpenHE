@@ -30,7 +30,11 @@ const tachyonLightingFrames = Object.fromEntries(
   ])
 ) as Record<HeroDeviceModelId, LightingFrame>;
 
-const WOOTILITY_MAX_FONT_PX = 12.3199;
+// The preview grows to the page's width up to this key size (Wootility's is
+// 12.32 px); the keyboard area's height (--kb-stage-height) also caps it.
+const WOOTILITY_MAX_FONT_PX = 17.5;
+/** The most of the window's height the keyboard takes. */
+const PREVIEW_MAX_VIEWPORT_SHARE = 0.42;
 const HERO68_DESIGN_WIDTH_EM = 64.05;
 const HERO68_DESIGN_HEIGHT_EM = 21.35;
 // Each extra row adds one key pitch (3.815em key + 0.0812em gap); HERO84 has 6 rows.
@@ -545,7 +549,13 @@ export default function Hero68Preview({
       const horizontalPadding = 12;
       const verticalPadding = 8;
       const availableWidth = Math.max(1, container.clientWidth - horizontalPadding);
-      const availableHeight = Math.max(1, container.clientHeight - verticalPadding);
+      // the keyboard area grows with the keyboard, so the window's height
+      // caps it too: it stays a part of the page on short screens
+      const availableHeight = Math.max(
+        1,
+        Math.min(container.clientHeight, window.innerHeight * PREVIEW_MAX_VIEWPORT_SHARE) -
+          verticalPadding
+      );
       setKeyboardFontSize(current => {
         const next = fitKeyboardFontSize(
           availableWidth,
@@ -560,7 +570,11 @@ export default function Hero68Preview({
     updateSize();
     const observer = new ResizeObserver(updateSize);
     observer.observe(container);
-    return () => observer.disconnect();
+    window.addEventListener('resize', updateSize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
   }, [maxFontPx, rows, widthUnits]);
 
   useLayoutEffect(() => {

@@ -7,7 +7,7 @@
 
 .actuation-page .actuation-keyboard-stage {
   /* the same keyboard area as the Rapid Trigger page */
-  min-height: clamp(226px, 28vh, 292px);
+  min-height: var(--kb-stage-height);
   padding: 10px 0 4px;
 }
 
